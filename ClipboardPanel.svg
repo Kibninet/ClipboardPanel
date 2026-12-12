@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 176" width="256" height="256">
+  <title>剪贴板</title>
+  <rect width="176" height="176" rx="39" fill="#000"/>
+  <g fill="none" stroke="#fff" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M96 25 C91 60 85 107 67 135 C61 145 54 147 44 144
+             C30 140 17 125 27 112 C38 98 60 81 77 75
+             C89 70.5 104 68 115 68 C121 68 119 71 113 75
+             C103 82 85 90 74 100 C71 103 71 105 76 106
+             C105 111 133 114 152 126"/>
+    <path d="M138 109 Q145 118 154 127 Q144 131 134 137"/>
+  </g>
+</svg>

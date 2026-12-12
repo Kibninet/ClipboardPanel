@@ -1,0 +1,209 @@
+@font-face{font-family:"Clipboard PingFang Full";src:local("PingFangSC-Regular"),url("./fonts/PingFangSC-Regular.woff2") format("woff2");font-weight:100 499;font-display:swap}
+@font-face{font-family:"Clipboard PingFang Full";src:local("PingFangSC-Medium"),url("./fonts/PingFangSC-Medium.woff2") format("woff2");font-weight:500 900;font-display:swap}
+#tidal-clip{color-scheme:light dark;--ui-font:"Clipboard PingFang Full","PingFang SC","Noto Sans SC","Microsoft YaHei UI",sans-serif;--ink:light-dark(#252525,#f7f7f7);--quiet:light-dark(#656565,#bebebe);--wash:light-dark(#efefefa8,#242424bb);--field:light-dark(#ffffff54,#dfdfdf12);--shade:light-dark(#54545428,#08080870);--shine:light-dark(#ffffffc9,#ffffff39);--tint:light-dark(#585858,#d9d9d9);--hair:light-dark(#39393917,#dfdfdf1c);font:14px/1.45 var(--ui-font);color:var(--ink);position:relative;isolation:isolate;display:grid;place-items:center;padding:0;background:transparent;overflow:visible}
+#tidal-clip *{box-sizing:border-box}#tidal-clip [hidden]{display:none!important}#tidal-clip article{width:100%;position:relative;padding:16px;border:0;background:
+ radial-gradient(ellipse 235px 185px at var(--beam-x,15%) var(--beam-y,5%),#ffffff17,transparent),
+ linear-gradient(135deg,transparent 24%,#ffffff04 37%,transparent 38%,transparent 59%,#ffffff05 72%,transparent 86%),
+ radial-gradient(ellipse 96% 68% at 0 0,#ffffff1f,transparent 76%),
+ radial-gradient(ellipse 82% 60% at 100% 105%,#ffffff12,transparent 80%),
+ linear-gradient(134deg,#ffffff06,transparent 40%,#00000021),
+ linear-gradient(154deg,#242424,#161616);isolation:isolate}
+/* Cross-fade the two surfaces without freezing the live controls in a screenshot. */
+#tidal-clip article:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;border-radius:inherit;opacity:0;background:
+ radial-gradient(ellipse 235px 185px at var(--beam-x,15%) var(--beam-y,5%),#ffffff8c,transparent),
+ linear-gradient(135deg,transparent 24%,#ffffff33 37%,transparent 38%,transparent 59%,#a4a4a412 72%,transparent 86%),
+ radial-gradient(ellipse 96% 68% at 0 0,#ffffffcf,transparent 76%),
+ radial-gradient(ellipse 82% 60% at 100% 105%,#ffffff8c,transparent 80%),
+ linear-gradient(134deg,#ffffff28,transparent 40%,#cccccc26),
+ linear-gradient(154deg,#f1f1f1,#dedede)}
+@media(prefers-color-scheme:light){#tidal-clip article:after{opacity:1}}
+#tidal-clip button,#tidal-clip input,#tidal-clip textarea{font:inherit;color:inherit}#tidal-clip button{border:0;border-radius:50%;background:transparent;display:inline-grid;place-items:center;cursor:pointer;padding:0}#tidal-clip button:focus-visible{outline:2px solid var(--tint);outline-offset:2px}#tidal-clip svg{width:17px;height:17px;stroke-width:1.7}
+#tidal-clip .tools,#tidal-clip footer,#tidal-clip .actions,#tidal-clip .switch,#tidal-clip .meta{display:flex;align-items:center;gap:6px}
+#tidal-clip .search,#tidal-clip .glass,#tidal-clip .track,#tidal-clip .switch{background:linear-gradient(150deg,light-dark(#ffffffad,#ffffff16),transparent 38%,transparent 65%,light-dark(#ffffff63,#ffffff0a)),var(--field);
+ box-shadow:inset .7px .85px .7px var(--shine),inset -.5px -.8px .7px light-dark(#ffffff90,#ffffff27),inset 0 -3px 6px #00000006,0 2px 6px -3px var(--shade);
+ backdrop-filter:blur(4px) var(--bend,brightness(1.03));
+ transition:scale .17s ease,background-color .15s ease}
+#tidal-clip .search{display:flex;align-items:center;gap:9px;min-width:0;flex:1;height:39px;padding:0 15px;border-radius:999px;color:var(--quiet)}
+#tidal-clip input{width:100%;min-width:0;border:0;background:transparent;outline:0}#tidal-clip .search:focus-within{background-color:light-dark(#ffffff96,#ffffff1a)}
+#tidal-clip .glass{width:39px;height:39px}#tidal-clip .pin[aria-pressed=true],#tidal-clip .meta [aria-pressed=true]{color:var(--tint);background:var(--field)}#tidal-clip .meta [aria-pressed=true] svg{fill:currentColor}
+#tidal-clip .datewrap{position:relative;z-index:3}#tidal-clip .date,#tidal-clip .daylens{font:400 11.5px/1 var(--ui-font);font-variant-numeric:tabular-nums}
+#tidal-clip .wheel{position:absolute;bottom:0;left:0;width:39px;border-radius:22px;display:flex;flex-direction:column;align-items:center;background-color:light-dark(#f1f1f1df,#383838ef);touch-action:none;transform-origin:bottom}
+@keyframes tidal-open{from{clip-path:inset(66% 0 0 round 22px)}to{clip-path:inset(0 round 22px)}}
+#tidal-clip .wheel button{height:37px;width:39px;font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--quiet)}
+#tidal-clip .daylens,#tidal-clip .lens,#tidal-clip .date canvas{display:block;position:absolute;border-radius:50%;pointer-events:none;box-shadow:0 1px 2px #0000001a,0 4px 10px -3px #00000036;will-change:transform}
+#tidal-clip .daylens{width:39px;height:39px;top:-1px;left:0}
+#tidal-clip .body{display:grid;grid-template-columns:29px minmax(0,1fr);gap:10px;margin-top:16px;height:max(210px,calc(132px + var(--rows,0)*36px));grid-template-rows:100%}
+#tidal-clip .rail{position:relative;align-self:stretch;margin:4px auto;width:18px;border-radius:99px;touch-action:none}
+#tidal-clip .marks{position:absolute;inset:0 -6px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:3px 0}
+#tidal-clip .node{width:30px;height:30px;flex:none}#tidal-clip .node:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--type)}
+#tidal-clip .lens{width:38px;height:38px;left:50%;top:0;transform:translate(-50%,var(--y,0px))}
+#tidal-clip .date{position:relative;background:transparent;box-shadow:none}#tidal-clip .date canvas{width:39px;height:39px;inset:0}#tidal-clip .date[aria-expanded=true] canvas{visibility:hidden}
+#tidal-clip main{min-width:0;min-height:0;display:flex;flex-direction:column}
+#tidal-clip .row{display:flex;align-items:center;flex:1 0 auto;min-height:36px;padding:6px 3px;border-bottom:1px solid var(--hair)}
+#tidal-clip .row:last-child{border-bottom:0}
+#tidal-clip .rowhead{display:flex;align-items:center;gap:4px;min-width:0;flex:1}
+#tidal-clip .summary{display:block;text-align:left;flex:1;min-width:0;border-radius:5px;font-weight:450;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--quiet)}
+#tidal-clip .summary:hover{color:var(--ink)}
+#tidal-clip .thumb{width:34px;height:22px;vertical-align:middle;object-fit:cover;border-radius:5px;margin-right:9px;background:var(--field)}
+#tidal-clip .selected{flex-direction:row-reverse;gap:7px}
+#tidal-clip .selected .rowhead{flex:none}
+#tidal-clip .selected .detail{flex:1;min-width:0}
+#tidal-clip .meta{gap:1px}#tidal-clip .meta button,#tidal-clip .actions button{min-width:27px;height:28px}#tidal-clip .meta button:hover,#tidal-clip .actions button:hover{background:var(--field)}#tidal-clip .meta svg{width:15px;height:15px}
+#tidal-clip .detail{overflow-wrap:anywhere;animation:tidal-detail .18s ease-out}@keyframes tidal-detail{from{opacity:.4;transform:translateY(3px)}}#tidal-clip .detail p{margin:0;white-space:pre-wrap}#tidal-clip .detail canvas{display:block;width:100%;height:auto;border-radius:12px}#tidal-clip .imagecap{display:flex;justify-content:space-between;margin:4px 2px 0;color:var(--quiet);font-size:11px}
+#tidal-clip footer{justify-content:space-between;margin-top:10px}#tidal-clip .switch{border-radius:99px;padding:3px;gap:2px}#tidal-clip .switch button{width:32px;height:29px;border-radius:99px;color:var(--quiet)}#tidal-clip .switch [aria-pressed=true]{background:var(--field);box-shadow:0 1px 3px var(--shade);color:var(--ink)}#tidal-clip .paste svg{width:19px;height:19px}#tidal-clip button:disabled{opacity:.45}
+#tidal-clip .desk{margin-top:10px;background:var(--field);border-radius:16px;padding:9px}#tidal-clip textarea{width:100%;min-height:70px;background:transparent;border:0;resize:vertical}#tidal-clip .close{margin-left:auto}#tidal-clip .result,#tidal-clip .receipt,#tidal-clip .empty{font-size:13px;color:var(--quiet);overflow-wrap:anywhere;white-space:pre-wrap}#tidal-clip .receipt,#tidal-clip .result:not(:empty){margin-top:8px}#tidal-clip .result a{color:var(--tint)}#tidal-clip .result button{border-radius:12px;padding:3px 8px;background:var(--field)}
+@media(prefers-reduced-motion:reduce){#tidal-clip *,#tidal-clip *:before,#tidal-clip *:after{animation:none!important;transition:none!important}}
+
+#tidal-clip .desk textarea:focus,#tidal-clip .desk textarea:focus-visible{outline:none;box-shadow:none;border:0}
+html,body{margin:0;min-width:0;background:transparent;color-scheme:light dark;scrollbar-width:none}
+#tidal-clip{padding:var(--head-space,0px) 0 0;--ease:cubic-bezier(.22,.8,.22,1);grid-template-columns:minmax(0,1fr)}
+
+#tidal-clip .detail img{display:block;width:100%;height:auto}
+#tidal-clip .detail p{max-height:148px;overflow:auto;scrollbar-width:thin;user-select:text;font-weight:500;line-height:1.55}
+
+
+#tidal-clip .desk textarea{min-height:80px;max-height:180px}
+#tidal-clip .result button{margin-left:5px}
+#tidal-clip .node:focus-visible{outline-offset:0}
+
+#tidal-clip .picture{position:relative;overflow:hidden;margin:0 auto;border-radius:12px;background:var(--field)}
+#tidal-clip .picture img{position:absolute;left:0;top:0;max-width:none}
+#tidal-clip .body main{grid-column:2}
+#tidal-clip .body:has(.rail[hidden]) main{grid-column:1/-1}
+#tidal-clip .empty{text-align:center;margin:auto}
+#tidal-clip .glass:active,#tidal-clip .switch button:active{scale:.95}
+#tidal-clip .glass:hover,#tidal-clip .switch button:hover{background-color:light-dark(#ffffff77,#ffffff12)}
+#tidal-clip .date:hover{background-color:transparent}
+#tidal-clip .detail{min-width:0}
+#tidal-clip .result,#tidal-clip .receipt{max-height:110px;overflow:auto}
+#tidal-clip .summary{font-weight:450}
+#tidal-clip .summary[aria-pressed=true]{font-weight:520}
+#tidal-clip .node:before{box-shadow:inset 0 1px 1px #ffffff3d,0 0 0 .7px light-dark(#00000012,#ffffff70)}
+#tidal-clip .wheel{background-color:light-dark(#f5f5f5,#383838);z-index:5}
+
+#tidal-clip article{border-radius:31px}
+#tidal-clip .tools{gap:0;height:39px}
+#tidal-clip .datewrap{display:flex;align-items:center}
+#tidal-clip .utilities{display:flex;align-items:center;width:90px;gap:6px;justify-content:flex-end;transform-origin:right center}
+#tidal-clip .utilities>*{flex:none}
+#tidal-clip .search{padding-left:0;gap:0}
+#tidal-clip .search input{height:100%;padding:0;flex:1}
+#tidal-clip .move{display:grid;place-items:center;width:42px;height:39px}
+#tidal-clip .handle{position:absolute;inset:0 30px auto;height:15px}
+#tidal-clip [data-drag]{touch-action:none;user-select:none}
+#tidal-clip [data-drag=move]{cursor:grab}
+#tidal-clip [data-drag=move]:active{cursor:grabbing}
+#tidal-clip .right{position:absolute;top:28px;bottom:34px;right:0;width:8px;cursor:ew-resize}
+#tidal-clip .bottom{position:absolute;bottom:0;left:28px;right:34px;height:9px;cursor:ns-resize}
+#tidal-clip .grip{position:absolute;bottom:4px;right:5px;width:19px;height:19px;display:grid;place-items:center;cursor:nwse-resize;color:var(--quiet);opacity:.48}
+#tidal-clip .grip:hover{opacity:1}
+#tidal-clip .grip svg{width:13px;height:13px;stroke-width:1.6}
+#tidal-clip .drawer{display:grid;grid-template-rows:1fr}
+#tidal-clip .contents{min-height:0;overflow:clip;overflow-clip-margin:10px;display:flow-root}
+#tidal-clip .body{height:var(--browse-height,var(--list-height,max(210px,calc(132px + var(--rows,0)*36px))))}
+#tidal-clip .paste{margin-left:auto}
+#tidal-clip .dial{margin-left:3px;position:relative;width:102px;height:35px;touch-action:none;cursor:pointer;border-radius:999px;padding:0 3px}
+#tidal-clip .dial .pointer{position:absolute;top:2.5px;left:4px;width:30px;height:30px;border-radius:50%;transform:translateX(var(--offset,32px)) rotate(var(--angle,0deg));pointer-events:none;background:linear-gradient(145deg,light-dark(#ffffff,#626262),light-dark(#ebebeb,#3b3b3b));box-shadow:inset 0 1px 1px var(--shine),inset 0 -1px 1px #0002,0 1px 4px var(--shade)}
+#tidal-clip .dial .pointer:before{content:"";position:absolute;left:calc(50% - 1px);top:2px;width:2px;height:3px;background:var(--ink);border-radius:3px}
+#tidal-clip .dial .symbol{position:relative;display:flex;align-items:center;pointer-events:none}
+#tidal-clip .dial svg{width:32px;height:15px;color:var(--quiet)}
+#tidal-clip .dial svg{transform:scale(.91);opacity:.8;transform-origin:center}
+#tidal-clip .dial svg.active{color:var(--ink);transform:scale(1.04);opacity:1}
+#tidal-clip .dial.glass:active{scale:1}
+#tidal-clip .pin[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#262626)}
+#tidal-clip .pin[aria-pressed=true] svg{fill:currentColor}
+#tidal-clip .pin[aria-pressed=false] svg{transform:rotate(32deg)}
+#tidal-clip .pin[aria-pressed=mixed] svg{transform:rotate(0);width:19px;height:19px}
+#tidal-clip.folded article{border-radius:25.5px}
+#tidal-clip.folded .handle{height:6px}
+#tidal-clip.folded .drawer{opacity:0;pointer-events:none;transform:translateY(-12px)}
+#tidal-clip.folded .utilities{opacity:0;transform:translate(8px,-10px) scale(.88);pointer-events:none}
+#tidal-clip.folded :is(.bottom,.grip){display:none}
+#tidal-clip.folded .right{top:14px;bottom:auto;height:23px}
+#tidal-clip.folded .search{transform:translate(-10px,-10px);box-shadow:none;background:transparent;backdrop-filter:none}
+#tidal-clip.folded .search::after{content:"";position:absolute;inset:-6px -112px -6px -6px}
+html:has(#tidal-clip.folded),body:has(#tidal-clip.folded){overflow:clip}
+#tidal-clip.folded .search,#tidal-clip.folded .search input{touch-action:none;cursor:grab;user-select:none}
+#tidal-clip.folded .search:active input{cursor:grabbing}
+#tidal-clip .dial.dragging .pointer{transition:none}
+
+/* Leave the glyphs and previews outside the refraction layer. */
+#tidal-clip{
+ --gloss:135deg;
+ --frost:light-dark(#ffffff45,#ffffff0e);
+ --edge-hi:light-dark(#ffffffed,#ffffff56);
+ --edge-lo:light-dark(#ffffffa6,#ffffff22);
+ --depth:light-dark(#30303020,#00000061);
+ --film:linear-gradient(var(--gloss),light-dark(#ffffff85,#ffffff16),transparent 28%,transparent 69%,light-dark(#ffffff54,#ffffff0b)),var(--frost);
+ --rim:inset .6px .95px .8px var(--edge-hi),inset -.6px -.8px .9px var(--edge-lo),inset 0 3px 5px -3px #fff2,inset 0 -4px 6px -4px #0001;
+}
+#tidal-clip :is(.switch,.search,.dial,.paste,.pin:not([aria-pressed=true]),.rail,.desk,.actions){
+ background:var(--film);
+ box-shadow:var(--rim),0 3px 8px -4px var(--depth);
+ backdrop-filter:blur(4px) var(--bend,brightness(1.03));
+}
+#tidal-clip .pin[aria-pressed=true]{box-shadow:var(--rim),0 3px 8px -3px var(--depth)}
+#tidal-clip .actions{border-radius:999px;padding:2px;gap:2px}
+#tidal-clip .meta button,#tidal-clip .actions button{width:28px;transition:background-color .16s,scale .16s}
+#tidal-clip .actions button:is(:hover,[aria-pressed=true]){
+ background:linear-gradient(var(--gloss),#ffffff30,transparent),var(--field);
+ box-shadow:var(--rim),0 2px 5px -2px var(--depth);
+ color:var(--ink);
+}
+#tidal-clip :is(.meta,.actions) button:active{scale:.89}
+#tidal-clip .row:not(.selected){position:relative;isolation:isolate}
+#tidal-clip .row:not(.selected):before{
+ content:"";position:absolute;inset:3px -3px;pointer-events:none;z-index:-1;
+ background:var(--film);border-radius:15px;box-shadow:var(--rim),0 3px 7px -5px var(--depth);
+ opacity:0;transform:scale(.975);
+}
+#tidal-clip .row:not(.selected):has(.summary:is(:hover,:focus-visible)):before{opacity:.68;transform:none}
+#tidal-clip .row:not(.selected):has(.summary:is(:hover,:focus-visible)) .summary{transform:translateX(5px)}
+#tidal-clip .row .summary{padding-right:6px}
+#tidal-clip .search:focus-within{background-color:light-dark(#ffffff64,#ffffff1a)}
+#tidal-clip .desk:after{
+ content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+ box-shadow:inset 0 1px 1px #ffffff69,inset 0 -1px 1px #0000001a;
+}
+#tidal-clip .desk{position:relative;padding:9px 10px 10px;border-radius:20px}
+#tidal-clip .desk textarea{display:block;padding:5px 6px}
+#tidal-clip .actions{margin-top:6px}
+#tidal-clip :is(.receipt,.result:not(:empty)){
+ padding:7px 11px;border-radius:15px;background:var(--film);box-shadow:var(--rim);
+}
+#tidal-clip .switch{position:relative;isolation:isolate}
+#tidal-clip .switch:before{
+ content:"";position:absolute;left:3px;top:3px;width:32px;height:29px;border-radius:999px;
+ background:linear-gradient(var(--gloss),light-dark(#ffffffe3,#ffffff29),light-dark(#ffffff61,#ffffff07));
+ box-shadow:var(--rim),0 2px 6px -2px var(--depth);pointer-events:none;z-index:-1;
+}
+#tidal-clip .switch:has([data-tab=saved][aria-pressed=true]):before{transform:translateX(34px)}
+#tidal-clip .switch [aria-pressed=true]{background:transparent;box-shadow:none}
+#tidal-clip .dial .pointer{box-shadow:var(--rim),0 2px 6px -1px var(--depth)}
+#tidal-clip .wheel{box-shadow:var(--rim),0 3px 8px -4px var(--depth);backdrop-filter:blur(5px) var(--bend,brightness(1))}
+#tidal-clip.folded .search{background:transparent;backdrop-filter:none;box-shadow:none}
+#tidal-clip article:before{
+ content:"";position:absolute;inset:0 0 auto;height:51px;pointer-events:none;border-radius:999px;
+ opacity:0;box-shadow:var(--rim),inset 0 6px 12px -6px #ffffff40,inset 0 -8px 12px -6px #00000018;
+ background:linear-gradient(var(--gloss),#ffffff24,transparent 30%,transparent 67%,#ffffff17);
+}
+#tidal-clip.folded article:before{opacity:1}
+@media(max-height:55px){#tidal-clip.folded article{clip-path:inset(0 0 calc(100% - 51px) 0 round 25.5px)}}
+@media(prefers-reduced-motion:no-preference){
+ #tidal-clip .row:not(.selected):before{transition:opacity .16s ease,transform .22s var(--ease)}
+ #tidal-clip .row .summary{transition:transform .2s var(--ease),color .16s}
+ #tidal-clip .desk:not([hidden]),#tidal-clip .row.selected .meta{animation:tidal-detail .19s var(--ease)}
+ #tidal-clip .switch:before{transition:transform .29s var(--ease)}
+ #tidal-clip:not(.instant) article:before{transition:opacity .2s ease}
+ #tidal-clip:not(.instant) .search{transition:transform .29s var(--ease),box-shadow .24s ease,background-color .24s ease}
+ #tidal-clip:not(.instant) .drawer{transition:opacity .22s ease .045s,transform .33s var(--ease)}
+ #tidal-clip.folded:not(.instant) .drawer{transition:opacity .18s ease,transform .25s var(--ease)}
+ #tidal-clip:not(.instant) .utilities{transition:opacity .21s ease,transform .29s var(--ease)}
+ #tidal-clip:not(.instant) article:after{transition:opacity .36s cubic-bezier(.32,0,.16,1)}
+ #tidal-clip .dial svg{transition:transform .34s var(--ease),color .22s ease,opacity .24s ease}
+ #tidal-clip .pin svg{transition:transform .32s var(--ease)}
+ #tidal-clip .row,#tidal-clip .dial .pointer:before{transition:color .26s ease,border-color .32s ease,background-color .32s ease}
+ #tidal-clip .pin{transition:background-color .2s,color .2s,scale .18s var(--ease)}
+ #tidal-clip .switch button,#tidal-clip .summary,#tidal-clip .grip{transition:color .18s,background-color .18s,opacity .2s}
+ #tidal-clip .wheel:not([hidden]){animation:tidal-open .22s var(--ease)}
+}
