@@ -4,7 +4,15 @@ Windows 桌面剪贴板小组件。用 `Ctrl+V` 浏览文本、链接和图片�
 
 <img src="docs/dark.png" alt="深色模式下的剪贴历史" width="365"> <img src="docs/light.png" alt="浅色模式下的图片预览" width="365">
 
-## 构建与运行
+## 下载与运行
+
+**[下载 Windows x64 免编译版](https://github.com/Kibninet/ClipboardPanel/releases/latest/download/ClipboardPanel-win-x64.zip)** · [所有版本](https://github.com/Kibninet/ClipboardPanel/releases)
+
+将 ZIP 完整解压到固定目录，双击 `ClipboardPanel.exe`。压缩包已包含 .NET 运行时，请保留同目录的 DLL 和 `ui` 文件夹。若电脑缺少 WebView2，请安装 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。
+
+首次启动会登记当前用户的登录自启动。可以在系统托盘菜单里关闭自启动、暂停监听、清理未收藏的历史或退出应用。升级时先从托盘退出旧版，再把新版解压到原目录。
+
+## 从源码构建
 
 在 Windows x64 上安装 .NET 8 SDK 和 Microsoft Edge WebView2 运行时。在项目根目录的 PowerShell 中运行以下命令。
 
@@ -12,8 +20,6 @@ Windows 桌面剪贴板小组件。用 `Ctrl+V` 浏览文本、链接和图片�
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o release
 .\release\ClipboardPanel.exe
 ```
-
-首次启动会登记当前用户的登录自启动。可以在系统托盘菜单里关闭自启动、暂停监听、清理未收藏的历史或退出应用。移动发布版本时请一起移动整个 `release` 文件夹。
 
 ## 操作
 
