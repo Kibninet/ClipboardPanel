@@ -147,13 +147,13 @@ internal sealed partial class PanelWindow
         File.WriteAllText(Path.Combine(root,"theme.json"),await web.ExecuteScriptAsync("window.themeSteps"));
         await WaitForUi("matchMedia('(prefers-reduced-motion: reduce)').matches || (themeSteps.some(([x])=>x>1&&x<63)&&themeSteps.some(([,o])=>o>0&&o<1))","日夜旋钮和明暗过渡");
         await web.ExecuteScriptAsync("document.querySelector('.pin').click()");
-        await Until(()=>resident && folded,"置顶切到常驻");
+        await Until(()=>resident && folded && TopMost,"常驻搜索栏置顶");
         await Shot("compact");
         await Until(()=>Math.Abs(Height-LogicalToDeviceUnits(51))<=2,"仅保留搜索栏 "+await web.ExecuteScriptAsync("[...document.querySelectorAll('article,.drawer,.tools,.contents,.search')].map(n=>[n.className,n.getBoundingClientRect().height,getComputedStyle(n).paddingTop])"));
         Assert(Region is not null && !Region.IsVisible(2,2),"收起后保持圆角");
         Hide();
         ShowResident();
-        await Until(()=>Visible && folded && Height<=LogicalToDeviceUnits(52),"隐藏后恢复常驻搜索栏");
+        await Until(()=>Visible && folded && TopMost && Height<=LogicalToDeviceUnits(52),"隐藏后恢复置顶常驻搜索栏");
         Assert(!QueuePanelKey(target,13),"常驻不接管回车");
         lastCapture=sample;
         observed=DesktopKeys.GetClipboardSequenceNumber();
@@ -182,7 +182,7 @@ internal sealed partial class PanelWindow
         File.WriteAllLines(Path.Combine(root,"expand.csv"),frames.Select(f=>FormattableString.Invariant($"{f.Ms},{f.H}")));
         Assert(Height>LogicalToDeviceUnits(330) && frames.Count>0 && frames.Zip(frames.Skip(1),(a,b)=>a.H<=b.H).All(v=>v),"展开历史不回跳");
         await web.ExecuteScriptAsync("document.querySelector('input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
-        await Until(()=>folded,"Esc 收起");
+        await Until(()=>folded && TopMost,"Esc 收起后搜索栏保持置顶");
         await Until(()=>!movingEdge && Height<=LogicalToDeviceUnits(52),"收起结束");
         await web.ExecuteScriptAsync("document.querySelector('input').click()");
         await Until(()=>!folded && visibleHeight>LogicalToDeviceUnits(75),"再次展开中");
@@ -196,7 +196,7 @@ internal sealed partial class PanelWindow
         await Shot("editor");
         await web.ExecuteScriptAsync("document.querySelector('.close').click()");
         await web.ExecuteScriptAsync("document.querySelector('.pin').click()");
-        await Until(()=>settings.Mode=="normal","常驻切到一般");
+        await Until(()=>settings.Mode=="normal" && !TopMost,"常驻切到一般并撤销置顶");
         var area=Screen.FromControl(this).WorkingArea;
         settings.Anchor=Location=new Point(area.Left+20,area.Top+20);
         var origin=Location;

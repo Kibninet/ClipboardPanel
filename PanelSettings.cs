@@ -88,12 +88,8 @@ internal sealed partial class PanelWindow
         followCapture=0;
         invocation++;
         focusLostAt=0;
-        if (!verifyUi)
-        {
-            if (pinned) DesktopKeys.RaiseWithoutFocus(Handle);
-            else DesktopKeys.RemoveTemporaryTopmost(Handle);
-        }
         if (resident) passive=false;
+        TopMost=pinned || resident;
         SaveSettings();
         SendSettings();
         SendState();
@@ -105,6 +101,7 @@ internal sealed partial class PanelWindow
         if (folded) return;
         folded=true;
         passive=false;
+        TopMost=true;
         focusLostAt=0;
         SendSettings();
     }
@@ -123,6 +120,7 @@ internal sealed partial class PanelWindow
     {
         folded=true;
         passive=false;
+        TopMost=true;
         showWhenFolded=!Visible;
         SendSettings(true);
         SendState();

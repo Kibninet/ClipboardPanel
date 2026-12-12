@@ -139,7 +139,7 @@ internal sealed partial class PanelWindow : Form
             if (!Visible && passive)
             {
                 passive=false;
-                if (!pinned) DesktopKeys.RemoveTemporaryTopmost(Handle);
+                if (!pinned && !resident) TopMost=false;
             }
         };
     }
@@ -342,14 +342,14 @@ internal sealed partial class PanelWindow : Form
                     Math.Clamp(cursor.Y - LogicalToDeviceUnits(32), top, bottom));
             Show();
         }
-        if (passive || pinned) DesktopKeys.RaiseWithoutFocus(Handle);
+        TopMost=passive || pinned || resident;
         if (!passive) ActivatePanel();
     }
     private void ActivatePanel()
     {
         passive=false;
         if (verifyUi) return;
-        if (!pinned) DesktopKeys.RemoveTemporaryTopmost(Handle);
+        if (!pinned && !resident) TopMost=false;
         DesktopKeys.FocusWindow(Handle);
         web.Focus();
     }

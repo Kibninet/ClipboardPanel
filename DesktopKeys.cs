@@ -64,7 +64,6 @@ internal sealed class DesktopKeys : IDisposable
     }
 
     public static void RaiseWithoutFocus(nint window) => SetWindowPos(window,-1,0,0,0,0,0x0013);
-    public static void RemoveTemporaryTopmost(nint window) => SetWindowPos(window,-2,0,0,0,0,0x0013);
 
     public static bool SendChord(ushort key, bool skipPanel = true, bool control = true)
     {
