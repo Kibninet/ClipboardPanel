@@ -49,6 +49,9 @@ internal sealed partial class PanelWindow
             {
                 await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia",
                     JsonSerializer.Serialize(new { features = new[]{new{name="prefers-color-scheme",value=mode}} }));
+                await WaitForUi("getComputedStyle(document.querySelector('article'),'::after').opacity==="+(mode=="light"?"'1'":"'0'"),"跟随系统主题");
+                var levels=mode=="light"?"[30,110,189,30]":"[225,145,66,225]";
+                await WaitForUi("[...document.querySelectorAll('.node')].every((n,i)=>getComputedStyle(n,'::before').backgroundColor==='rgb('+Array(3).fill("+levels+"[i]).join(', ')+')')","三种类型点灰阶反色 "+mode);
                 foreach (var clip in new[]{text,photo})
                 {
                     SendState(true,clip.Id);
@@ -62,7 +65,7 @@ internal sealed partial class PanelWindow
             await web.ExecuteScriptAsync("const box=document.querySelector('input');box.value='github';box.dispatchEvent(new Event('input'))");
             await WaitForUi("document.querySelectorAll('.row').length===1 && document.querySelector('.detail p')?.textContent.includes('github')","搜索定位");
             await VerifyModes(text);
-            FinishVerification("PASS: shortcut matching, passive navigation, mixed clipboard, fixed rail, themes, search, fold/expand, resident pass-through, drag, resize, persistence");
+            FinishVerification("PASS: shortcut matching, passive navigation, mixed clipboard, fixed rail, inverted type marks, live theme drag, stationary calendar, search, fold/expand, resident pass-through, drag, resize, persistence");
         }
         catch (Exception ex) { FinishVerification("FAIL: "+ex); }
     }
@@ -79,9 +82,29 @@ internal sealed partial class PanelWindow
         sentRecords=null;
         SendState(true,sample.Id);
         await WaitForUi("document.querySelectorAll('.row').length===3","日期测试准备");
+        await Task.Delay(150);
+        var area=Screen.FromControl(this).WorkingArea;
+        Location=new Point(area.Left+10,area.Top+5);
+        await WaitForUi("document.querySelector('article').offsetTop===132","预留日期空间");
+        var bounds=Bounds;
+        int changes=0;
+        void Track(object? s,EventArgs e)=>changes++;
+        SizeChanged+=Track;
+        LocationChanged+=Track;
+        for(int i=0;i<3;i++){
+            await web.ExecuteScriptAsync("document.querySelector('.date').click()");
+            await Until(()=>calendarOpen,"快速展开日期");
+            await Task.Delay(40);
+            await web.ExecuteScriptAsync("document.querySelector('.wheel button:last-of-type').click()");
+            await Until(()=>!calendarOpen,"快速关闭日期");
+        }
         await web.ExecuteScriptAsync("document.querySelector('.date').click()");
-        await Until(()=>headPadding>0,"打开日期条");
+        await Until(()=>calendarOpen,"打开日期条");
         await Task.Delay(275);
+        Assert(changes==0 && bounds==Bounds && web.Bounds==ClientRectangle,"点击日期不移动窗口或改变渲染区域");
+        Assert(Region!.IsVisible(Width-LogicalToDeviceUnits(80),LogicalToDeviceUnits(21)),"日期条上方可见");
+        SizeChanged-=Track;
+        LocationChanged-=Track;
         await web.ExecuteScriptAsync("""
         (()=>{
           const wheel=document.querySelector('.wheel'), top=wheel.getBoundingClientRect().top;
@@ -108,7 +131,9 @@ internal sealed partial class PanelWindow
         File.WriteAllText(Path.Combine(root,"date.json"),await web.ExecuteScriptAsync("window.timings"));
         await WaitForUi("new Set(window.timings.heights).size===1","滑动日期时窗口高度固定");
         await web.ExecuteScriptAsync("document.querySelector('.wheel button:last-of-type').click()");
-        await Until(()=>headPadding==0,"选择后收回日期条");
+        await Until(()=>!calendarOpen,"选择后收回日期条");
+        await Task.Delay(100);
+        Assert(!Region!.IsVisible(Width-LogicalToDeviceUnits(80),LogicalToDeviceUnits(21)),"关闭日期释放顶部区域");
         photo.Copied=previous;
         sentRecords=null;
         SendState(true,sample.Id);
@@ -127,33 +152,55 @@ internal sealed partial class PanelWindow
         await web.ExecuteScriptAsync("document.querySelector('.dial').click()");
         await Until(()=>settings.Theme=="dark","旋钮切到深色");
         await WaitForUi("matchMedia('(prefers-color-scheme:dark)').matches","手动深色");
-        await Task.Delay(420);
+        await WaitForUi("!document.querySelector('#tidal-clip').classList.contains('mixing') && getComputedStyle(document.querySelector('article'),'::after').opacity==='0'","深色过渡完成");
         await web.ExecuteScriptAsync("""
         (()=>{
           window.themeSteps=[];
           const knob=document.querySelector('.dial .pointer'),panel=document.querySelector('article');
-          const start=performance.now();
-          function sample(ts){
+          document.querySelector('.dial').click();
+          const animation=knob.getAnimations()[0];
+          if(!animation)return;
+          // Hidden WebViews can throttle frames. Sample the actual animation timeline.
+          animation.pause();
+          const duration=animation.effect.getTiming().duration;
+          function sample(){
             themeSteps.push([new DOMMatrixReadOnly(getComputedStyle(knob).transform).m41,Number(getComputedStyle(panel,'::after').opacity)]);
-            if(ts-start<480)requestAnimationFrame(sample);
+            animation.play();
           }
-          requestAnimationFrame(sample);
+          animation.currentTime=duration*.35;
+          requestAnimationFrame(()=>requestAnimationFrame(sample));
         })()
         """);
-        await web.ExecuteScriptAsync("document.querySelector('.dial').click()");
         await Until(()=>settings.Theme=="light","旋钮切到浅色");
         await WaitForUi("matchMedia('(prefers-color-scheme:light)').matches","手动浅色");
-        await Task.Delay(540);
+        await WaitForUi("!document.querySelector('#tidal-clip').classList.contains('mixing') && getComputedStyle(document.querySelector('article'),'::after').opacity==='1'","浅色过渡完成");
         File.WriteAllText(Path.Combine(root,"theme.json"),await web.ExecuteScriptAsync("window.themeSteps"));
         await WaitForUi("matchMedia('(prefers-reduced-motion: reduce)').matches || (themeSteps.some(([x])=>x>1&&x<63)&&themeSteps.some(([,o])=>o>0&&o<1))","日夜旋钮和明暗过渡");
+        await web.ExecuteScriptAsync("""
+        (()=>{
+          const dial=document.querySelector('.dial'),panel=document.querySelector('article');
+          const ev=x=>({button:0,pointerId:7,clientX:x});
+          dial.setPointerCapture=()=>{};
+          dial.onpointerdown(ev(0));
+          window.tones=[16,32,48,64,16].map(x=>{
+            dial.onpointermove(ev(x));
+            return Number(getComputedStyle(panel,'::after').opacity);
+          });
+          dial.onpointercancel(ev(16));
+          delete dial.setPointerCapture;
+        })()
+        """);
+        await WaitForUi("tones.every((v,i)=>Math.abs(v-[.75,.5,.25,0,.75][i])<.01)","拖动时同步渐变及反向跟随");
+        await WaitForUi("getComputedStyle(document.querySelector('article'),'::after').opacity==='1'","取消拖动恢复主题");
+        Assert(settings.Theme=="light","拖动预览不写入设置");
         await web.ExecuteScriptAsync("document.querySelector('.pin').click()");
         await Until(()=>resident && folded && TopMost,"常驻搜索栏置顶");
         await Shot("compact");
-        await Until(()=>Math.Abs(Height-LogicalToDeviceUnits(51))<=2,"仅保留搜索栏 "+await web.ExecuteScriptAsync("[...document.querySelectorAll('article,.drawer,.tools,.contents,.search')].map(n=>[n.className,n.getBoundingClientRect().height,getComputedStyle(n).paddingTop])"));
-        Assert(Region is not null && !Region.IsVisible(2,2),"收起后保持圆角");
+        await Until(()=>Math.Abs(PanelHeight-LogicalToDeviceUnits(51))<=2,"仅保留搜索栏 "+await web.ExecuteScriptAsync("[...document.querySelectorAll('article,.drawer,.tools,.contents,.search')].map(n=>[n.className,n.getBoundingClientRect().height,getComputedStyle(n).paddingTop])"));
+        Assert(Region is not null && !Region.IsVisible(2,headPadding+2),"收起后保持圆角");
         Hide();
         ShowResident();
-        await Until(()=>Visible && folded && TopMost && Height<=LogicalToDeviceUnits(52),"隐藏后恢复置顶常驻搜索栏");
+        await Until(()=>Visible && folded && TopMost && PanelHeight<=LogicalToDeviceUnits(52),"隐藏后恢复置顶常驻搜索栏");
         Assert(!QueuePanelKey(target,13),"常驻不接管回车");
         lastCapture=sample;
         observed=DesktopKeys.GetClipboardSequenceNumber();
@@ -161,12 +208,13 @@ internal sealed partial class PanelWindow
         Assert(!QueueShortcut(new IntPtr(-1)),"常驻放行 Ctrl+V");
         await Until(()=>sample.Uses.Count==pastes+1,"常驻统计原生粘贴");
         Assert(folded && Visible,"常驻记录不唤出");
+        await VerifyTallPanel(sample);
         var frames=new List<(double Ms,int H)>();
         var clock=System.Diagnostics.Stopwatch.StartNew();
         void Measure(object? sender,EventArgs args)
         {
             if(Region is null)return;
-            int a=0,b=Height;
+            int a=headPadding,b=Height;
             while(b-a>1) {
                 int mid=(a+b)/2;
                 if(Region.IsVisible(Width/2,mid))a=mid;else b=mid;
@@ -176,21 +224,21 @@ internal sealed partial class PanelWindow
         RegionChanged+=Measure;
         await web.ExecuteScriptAsync("document.querySelector('input').click()");
         await Until(()=>resident && !folded,"点击搜索栏展开");
-        await Until(()=>!movingEdge && visibleHeight>LogicalToDeviceUnits(330),"展开到最终高度");
+        await Until(()=>!movingEdge && visibleHeight-headPadding>LogicalToDeviceUnits(330),"展开到最终高度");
         await Shot("expanded");
         RegionChanged-=Measure;
         File.WriteAllLines(Path.Combine(root,"expand.csv"),frames.Select(f=>FormattableString.Invariant($"{f.Ms},{f.H}")));
-        Assert(Height>LogicalToDeviceUnits(330) && frames.Count>0 && frames.Zip(frames.Skip(1),(a,b)=>a.H<=b.H).All(v=>v),"展开历史不回跳");
+        Assert(PanelHeight>LogicalToDeviceUnits(330) && frames.Count>0 && frames.Zip(frames.Skip(1),(a,b)=>a.H<=b.H).All(v=>v),"展开历史不回跳");
         await web.ExecuteScriptAsync("document.querySelector('input').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
         await Until(()=>folded && TopMost,"Esc 收起后搜索栏保持置顶");
-        await Until(()=>!movingEdge && Height<=LogicalToDeviceUnits(52),"收起结束");
+        await Until(()=>!movingEdge && PanelHeight<=LogicalToDeviceUnits(52),"收起结束");
         await web.ExecuteScriptAsync("document.querySelector('input').click()");
-        await Until(()=>!folded && visibleHeight>LogicalToDeviceUnits(75),"再次展开中");
+        await Until(()=>!folded && visibleHeight-headPadding>LogicalToDeviceUnits(75),"再次展开中");
         Fold();
-        await Until(()=>folded && !movingEdge && Height<=LogicalToDeviceUnits(52),"中途反向收起");
+        await Until(()=>folded && !movingEdge && PanelHeight<=LogicalToDeviceUnits(52),"中途反向收起");
         await web.ExecuteScriptAsync("document.querySelector('input').click()");
         await Until(()=>!folded,"再次展开");
-        await Until(()=>!movingEdge && visibleHeight>LogicalToDeviceUnits(330),"重复展开恢复");
+        await Until(()=>!movingEdge && visibleHeight-headPadding>LogicalToDeviceUnits(330),"重复展开恢复");
         await web.ExecuteScriptAsync("document.querySelector('button[aria-label=编辑]').click()");
         await WaitForUi("!document.querySelector('.desk').hidden && ['.desk','.actions'].every(x=>document.querySelector(x).style.getPropertyValue('--bend').startsWith('url(')) && ['.meta','.row.selected'].every(x=>getComputedStyle(document.querySelector(x)).backdropFilter==='none')","编辑控件折射及平面选中行");
         await Shot("editor");
@@ -198,7 +246,7 @@ internal sealed partial class PanelWindow
         await web.ExecuteScriptAsync("document.querySelector('.pin').click()");
         await Until(()=>settings.Mode=="normal" && !TopMost,"常驻切到一般并撤销置顶");
         var area=Screen.FromControl(this).WorkingArea;
-        settings.Anchor=Location=new Point(area.Left+20,area.Top+20);
+        Location=new Point(area.Left+20,area.Top+20-headPadding); settings.Anchor=PanelBounds.Location;
         var origin=Location;
         await web.ExecuteScriptAsync("""
             window.testDrag=(kind,dx,dy)=>{
@@ -211,11 +259,15 @@ internal sealed partial class PanelWindow
             testDrag('move',22,14)
             """);
         await Until(()=>Location.X==origin.X+LogicalToDeviceUnits(22) && drag==null,"拖动窗口位置");
+        await web.ExecuteScriptAsync("document.querySelector('.date').click()");
+        await WaitForUi("document.querySelector('.wheel.down:not([hidden])')?.getBoundingClientRect().top>=132","贴近屏幕顶端向下展开");
+        await web.ExecuteScriptAsync("document.querySelector('.wheel button').click()");
+        await Until(()=>!calendarOpen,"收回向下展开的日期");
         await web.ExecuteScriptAsync("testDrag('resize',52,88)");
         await Until(()=>settings.Width==460 && settings.ListHeight>276 && drag==null,"拖动窗口大小");
         await Shot("resized");
         var saved=ReadSettings();
-        Assert(saved.Theme=="light" && saved.Width==460 && saved.Anchor==Location && saved.ListHeight==settings.ListHeight,"保存窗口偏好");
+        Assert(saved.Theme=="light" && saved.Width==460 && saved.Anchor==PanelBounds.Location && saved.ListHeight==settings.ListHeight,"保存窗口偏好");
         var fixedHeight=Height;
         await web.ExecuteScriptAsync("testDrag('width',40,0)");
         await Until(()=>settings.Width==500 && Region!=null && Region.IsVisible(Width-5,Height/2) && Height==fixedHeight,"只调整宽度时同步更新裁切区域");
@@ -230,6 +282,69 @@ internal sealed partial class PanelWindow
         if (Environment.GetEnvironmentVariable("CLIPBOARD_VERIFY_OPACITY")=="1") await VerifyCapsule();
     }
 
+    private async Task VerifyTallPanel(Clip sample)
+    {
+        var area=Screen.FromControl(this).WorkingArea;
+        var oldAnchor=settings.Anchor;
+        settings.Width=357;
+        settings.ListHeight=856;
+        settings.Anchor=new Point(area.Left+30,area.Top+16);
+        Width=LogicalToDeviceUnits(settings.Width);
+        SendSettings(true);
+        await Task.Delay(160);
+        lastCapture=history.Records.First(c=>c.Kind=="IMG");
+        await web.ExecuteScriptAsync("document.querySelector('input').click()");
+        await Until(()=>!folded && !movingEdge && PanelHeight>LogicalToDeviceUnits(330),"展开高面板");
+        async Task Inspect(string name)
+        {
+            await Task.Delay(330);
+            string metrics=await web.ExecuteScriptAsync("""
+                (()=>{
+                  const rect=s=>document.querySelector(s).getBoundingClientRect();
+                  return {viewport:innerHeight,top:rect('article').top,bottom:rect('article').bottom,
+                    footer:rect('footer').bottom,list:rect('.body').height,scroll:scrollY};
+                })()
+                """);
+            File.AppendAllText(Path.Combine(root,"tall.txt"),$"{name} dpi={DeviceDpi} screen={area} bounds={Bounds} {metrics}\n");
+            using var info=JsonDocument.Parse(metrics);
+            var m=info.RootElement;
+            Assert(area.Contains(PanelBounds) && m.GetProperty("scroll").GetDouble()==0 &&
+                m.GetProperty("bottom").GetDouble()<=m.GetProperty("viewport").GetDouble()+.5 &&
+                m.GetProperty("footer").GetDouble()+14<=m.GetProperty("viewport").GetDouble(),
+                $"底部工具栏完整显示 {name} {Bounds} {metrics}");
+        }
+        await Inspect("resident");
+        await web.ExecuteScriptAsync("document.querySelector('.date').click()");
+        await WaitForUi("document.querySelector('.wheel.down:not([hidden])')?.getBoundingClientRect().top>=0","高面板日期向下展开");
+        await web.ExecuteScriptAsync("document.querySelector('.wheel button').click()");
+        await Until(()=>!calendarOpen,"关闭高面板日期");
+        SendState(true,sample.Id);
+        await WaitForUi("!!document.querySelector('button[aria-label=编辑]')","高面板切换至文本");
+        await web.ExecuteScriptAsync("document.querySelector('button[aria-label=编辑]').click()");
+        await WaitForUi("!document.querySelector('.desk').hidden","高面板打开草稿");
+        await Inspect("draft");
+        await web.ExecuteScriptAsync("document.querySelector('textarea').style.height='180px';document.querySelector('.result').textContent='示例译文'.repeat(180)");
+        await Inspect("translation");
+        foreach(int available in new[]{720,540,450}){
+            Send("settings",new {settings.Mode,settings.Theme,systemLight,settings.ListHeight,folded,instant=true,available});
+            await WaitForUi($"document.querySelector('article').offsetHeight<={available} && document.querySelector('.desk').clientHeight>0","小屏保留工具栏");
+            await Inspect($"short-{available}");
+        }
+        SendSettings(true);
+        await web.ExecuteScriptAsync("document.querySelector('textarea').style.height='';document.querySelector('.close').click()");
+        await Inspect("restored");
+        Assert(settings.ListHeight==856,"临时让出空间不改变保存高度");
+        Fold();
+        await Until(()=>folded && !movingEdge && PanelHeight<=LogicalToDeviceUnits(52),"高面板折叠");
+        settings.Anchor=oldAnchor;
+        settings.Width=408;
+        settings.ListHeight=0;
+        Width=LogicalToDeviceUnits(settings.Width);
+        lastCapture=sample;
+        SendSettings(true);
+        await Task.Delay(250);
+    }
+
     private sealed class TestSurface : Form
     {
         protected override bool ShowWithoutActivation => true;
@@ -240,15 +355,15 @@ internal sealed partial class PanelWindow
         settings.Theme="light";
         ApplyAppearance();
         SwitchMode();
-        await Until(()=>folded && !movingEdge && Height<=LogicalToDeviceUnits(52),"常驻胶囊高度");
+        await Until(()=>folded && !movingEdge && PanelHeight<=LogicalToDeviceUnits(52),"常驻胶囊高度");
         await Task.Delay(100);
         using var backing = new TestSurface {
             FormBorderStyle=FormBorderStyle.None,ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,
             TopMost=true,BackColor=Color.FromArgb(40,84,111)
         };
-        backing.Bounds=Rectangle.Inflate(Bounds,16,16);
+        backing.Bounds=Rectangle.Inflate(PanelBounds,16,16);
         backing.Show();
-        backing.Bounds=Rectangle.Inflate(Bounds,16,16);
+        backing.Bounds=Rectangle.Inflate(PanelBounds,16,16);
         Owner=backing;
         try
         {
@@ -260,8 +375,8 @@ internal sealed partial class PanelWindow
             using (var g=Graphics.FromImage(capture))g.CopyFromScreen(backing.Location,Point.Empty,backing.Size);
             var fill=capture.GetPixel(backing.Width/2,backing.Height/2);
             Assert(fill.R>145 && fill.R<224 && fill.B>fill.R,"透明度合成 "+fill);
-            double r=Height/2d;
-            for(int y=0;y<Height;y++)
+            double r=PanelHeight/2d;
+            for(int y=0;y<PanelHeight;y++)
             for(int x=0;x<r;x++)
             {
                 if(Math.Pow(x+.5-r,2)+Math.Pow(y+.5-r,2)<=Math.Pow(r+1,2))continue;
@@ -352,21 +467,21 @@ internal sealed partial class PanelWindow
             Assert(reopened.Get(reused.Id)?.Saved == true && reopened.Records.Any(x => x.Kind == "IMG"), "历史和书签可恢复");
             var panelTop = Top;
             await web.ExecuteScriptAsync("document.querySelector('.date').click()");
-            await Until(()=>headPadding>0,"日期条向上展开");
-            Assert(Math.Abs(panelTop-Top-headPadding)<=2,"日期展开时面板锚点");
+            await Until(()=>calendarOpen,"日期条向上展开");
+            Assert(Math.Abs(panelTop-Top)<=2,"日期展开时面板锚点");
             Assert(Region is not null && !Region.IsVisible(10,10),"胶囊外区域透明");
             await WaitForUi("document.querySelectorAll('.wheel button').length===5", "五个日期");
             await web.ExecuteScriptAsync("const calendar=document.querySelector('.wheel');calendar.dispatchEvent(new PointerEvent('pointermove',{clientY:calendar.getBoundingClientRect().top+19,pointerType:'mouse'}))");
             await WaitForUi("document.querySelector('.wheel button').getAttribute('aria-pressed')==='true'","滑动日期");
             await web.ExecuteScriptAsync("document.querySelector('.wheel button').click()");
-            await Until(()=>headPadding==0,"日期收起");
+            await Until(()=>!calendarOpen,"日期收起");
             ShowPanel(host.Handle, previous.Id);
             await WaitForUi("document.querySelector('.detail p')?.textContent.includes('实际贴回')","恢复当天预览");
             await WaitForUi("Math.abs(document.querySelector('article').getBoundingClientRect().width-408)<=2","面板逻辑宽度");
-            Assert(Region is not null && new[]{new Point(0,0),new Point(Width-1,0),new Point(0,Height-1),new Point(Width-1,Height-1)}.All(p=>!Region.IsVisible(p)),"窗口四角裁切");
+            Assert(Region is not null && new[]{new Point(0,headPadding),new Point(Width-1,headPadding),new Point(0,Height-1),new Point(Width-1,Height-1)}.All(p=>!Region.IsVisible(p)),"窗口四角裁切");
             await WaitForUi("getComputedStyle(document.querySelector('article')).boxShadow==='none'","面板外层没有残余阴影");
             await web.ExecuteScriptAsync("document.querySelector('.date').click()");
-            await Until(()=>headPadding>0,"日期镜片重新展开");
+            await Until(()=>calendarOpen,"日期镜片重新展开");
             foreach (var mode in new[]{"light","dark"})
             {
                 await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setEmulatedMedia",
@@ -469,7 +584,7 @@ internal sealed partial class PanelWindow
                 FormBorderStyle=FormBorderStyle.None,
                 ShowInTaskbar=false,
                 StartPosition=FormStartPosition.Manual,
-                Bounds=Rectangle.Inflate(Bounds,14,14),
+                Bounds=Rectangle.Inflate(PanelBounds,14,14),
                 BackColor=Color.FromArgb(227,218,201)
             };
             surface.Paint += (_,e) =>
@@ -478,7 +593,7 @@ internal sealed partial class PanelWindow
                 e.Graphics.FillEllipse(brush,-surface.Width/3,surface.Height/2,surface.Width*2,surface.Height);
             };
             surface.Show();
-            surface.Bounds=Rectangle.Inflate(Bounds,14,14);
+            surface.Bounds=Rectangle.Inflate(PanelBounds,14,14);
             ShowPanel(surface.Handle,original.Id);
             await Task.Delay(350);
             foreach (var mode in new[]{"light","dark"})
@@ -487,10 +602,10 @@ internal sealed partial class PanelWindow
                     JsonSerializer.Serialize(new { features = new[]{new{name="prefers-color-scheme",value=mode}} }));
                 await WaitForUi($"matchMedia('(prefers-color-scheme:{mode})').matches","桌面配色");
                 await Task.Delay(200);
-                Assert(DesktopKeys.GetForegroundWindow()==Handle && surface.Bounds.Contains(Bounds),"测试底板覆盖窗口");
-                using var capture = new Bitmap(Width,Height);
+                Assert(DesktopKeys.GetForegroundWindow()==Handle && surface.Bounds.Contains(PanelBounds),"测试底板覆盖窗口");
+                using var capture = new Bitmap(Width,PanelHeight);
                 using var g = Graphics.FromImage(capture);
-                g.CopyFromScreen(Location,Point.Empty,Size);
+                g.CopyFromScreen(PanelBounds.Location,Point.Empty,PanelBounds.Size);
                 capture.Save(Path.Combine(root,"window-"+mode+".png"),System.Drawing.Imaging.ImageFormat.Png);
                 double r = 31*DeviceDpi/96d;
                 for(int y=0;y<r;y++)
@@ -498,9 +613,9 @@ internal sealed partial class PanelWindow
                 {
                     if ((r-x-.5)*(r-x-.5)+(r-y-.5)*(r-y-.5)<=r*r) continue;
                     foreach (int px in new[]{x,Width-1-x})
-                    foreach (int py in new[]{y,Height-1-y})
+                    foreach (int py in new[]{y,PanelHeight-1-y})
                     {
-                        var expected = py < Height/2 ? surface.BackColor : Color.FromArgb(69,90,97);
+                        var expected = py < PanelHeight/2 ? surface.BackColor : Color.FromArgb(69,90,97);
                         var actual = capture.GetPixel(px,py);
                         Assert(Math.Abs(actual.R-expected.R)+Math.Abs(actual.G-expected.G)+Math.Abs(actual.B-expected.B)<6,$"桌面圆弧外侧 {mode} ({px},{py}) {actual}");
                     }

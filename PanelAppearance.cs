@@ -14,17 +14,19 @@ internal sealed partial class PanelWindow
         if (!exiting && !IsDisposed && IsHandleCreated) BeginInvoke(() =>
         {
             if (!ready || exiting || rebuilding) return;
-            try { ApplyAppearance(); }
+            try { ApplyAppearance(); SendSettings(); }
             catch (Exception ex) when (ex is COMException or InvalidOperationException) { ScheduleRecovery("theme"); }
         });
     }
 
+    private bool systemLight;
     private void ApplyAppearance()
     {
         using var settings = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        systemLight=settings?.GetValue("AppsUseLightTheme") is not int value || value != 0;
         bool light = this.settings.Theme switch {
             "light"=>true,"dark"=>false,
-            _=>settings?.GetValue("AppsUseLightTheme") is not int value || value != 0
+            _=>systemLight
         };
         BackColor = light ? Color.FromArgb(236,236,236) : Color.FromArgb(36,36,36);
         web.CoreWebView2.Profile.PreferredColorScheme = light ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Dark;
@@ -60,11 +62,26 @@ internal sealed partial class PanelWindow
         Invalidate(true);
     }
 
-    private void ClipPanel(int height,int head=0,Rectangle? calendar=null)
+    // Keep the WebView and its parent stationary. The transparent space above
+    // the panel is excluded from painting and hit-testing until the wheel opens.
+    private int PanelHeight => Height-headPadding;
+    private Rectangle PanelBounds => new(Left,Top+headPadding,Width,PanelHeight);
+    private bool calendarOpen;
+    private bool? calendarDown;
+    private void UpdateCalendarPlacement()
+    {
+        if(!ready)return;
+        bool down=headPadding==0 || Top<Screen.FromRectangle(PanelBounds).WorkingArea.Top;
+        if(calendarDown==down)return;
+        calendarDown=down;
+        Send("calendar-placement",new {down});
+    }
+
+    private void ClipPanel(int height,Rectangle? calendar=null)
     {
         visibleHeight=height;
         float scale=DeviceDpi/96f;
-        using var outline=Rounded(1,head+1,ClientSize.Width-2,height-head-2,31*scale-1);
+        using var outline=Rounded(1,headPadding+1,ClientSize.Width-2,height-headPadding-2,31*scale-1);
         var shape=new Region(outline);
         if(calendar is Rectangle wheel)
         {
@@ -113,14 +130,27 @@ internal sealed partial class PanelWindow
         int Px(string key) => (int)Math.Round(message.GetProperty(key).GetDouble() * scale);
         int nextHead = Px("head");
         var area = Screen.FromControl(this).WorkingArea;
-        int height = Math.Clamp((int)Math.Ceiling((folded?51:message.GetProperty("height").GetDouble())*scale),1,area.Height);
-        int top = Math.Clamp((settings.Anchor?.Y ?? (Top + headPadding)) - nextHead,area.Top,area.Bottom-height);
+        int height = Math.Clamp(folded ? nextHead+LogicalToDeviceUnits(51) : (int)Math.Ceiling(message.GetProperty("height").GetDouble()*scale),nextHead+3,area.Height+nextHead);
+        int top = Math.Clamp((settings.Anchor?.Y ?? (Top + headPadding)) - nextHead,area.Top-nextHead,area.Bottom-height);
         int left = Math.Clamp(settings.Anchor?.X ?? Left,area.Left,Math.Max(area.Left,area.Right-Width));
         int version=++motionVersion;
+        bool openingCalendar=!calendarOpen && message.GetProperty("expanded").GetBoolean();
+        calendarOpen=message.GetProperty("expanded").GetBoolean();
+        int offset=nextHead-headPadding;
+        headPadding=nextHead;
+        if(visibleHeight>0)visibleHeight+=offset;
         if ((message.GetProperty("animate").GetBoolean()||movingEdge) && Visible && resident
-            && headPadding==0 && nextHead==0 && visibleHeight>0 && height!=visibleHeight && drag is null)
+            && !calendarOpen && visibleHeight>nextHead && height!=visibleHeight && drag is null)
         {
-            try { await Reveal(left,top,height,version); }
+            try
+            {
+                if(offset!=0)
+                {
+                    SetBounds(left,Top-offset,Width,Height+offset);
+                    ClipPanel(visibleHeight);
+                }
+                await Reveal(left,top,height,version);
+            }
             catch(Exception error) when (error is InvalidOperationException or ExternalException)
             {
                 LogProblem("reveal",error);
@@ -134,11 +164,30 @@ internal sealed partial class PanelWindow
             return;
         }
         movingEdge=false;
-        SetBounds(left,top,Width,height);
-        headPadding = nextHead;
-        ClipPanel(height,nextHead,message.GetProperty("expanded").GetBoolean()
-            ? new Rectangle(Px("x"),Px("y"),Px("w"),Px("h")) : null);
-        Invalidate(true);
+        if(Top!=top || Left!=left || Height!=height)SetBounds(left,top,Width,height);
+        UpdateCalendarPlacement();
+        if(!calendarOpen || Px("y")>=nextHead)
+        {
+            ClipPanel(height);
+            return;
+        }
+        var wheel=new Rectangle(Px("x"),Px("y"),Px("w"),Px("h"));
+        if(openingCalendar && Visible && !message.GetProperty("reduceMotion").GetBoolean())
+        {
+            // Reveal only pixels already rendered by Chromium. A second CSS
+            // clip here would expose the flat Form back colour between frames.
+            var watch=Stopwatch.StartNew();
+            while(watch.ElapsedMilliseconds<205)
+            {
+                long tick=watch.ElapsedMilliseconds;
+                if(await Task.Run(DwmFlush)!=0 || watch.ElapsedMilliseconds-tick<2)await Task.Delay(8);
+                if(exiting || IsDisposed || version!=motionVersion)return;
+                double progress=1-Math.Pow(1-Math.Min(1,watch.Elapsed.TotalMilliseconds/205),3);
+                int h=(int)Math.Round(wheel.Width+(wheel.Height-wheel.Width)*progress);
+                ClipPanel(height,new Rectangle(wheel.X,wheel.Bottom-h,wheel.Width,h));
+            }
+        }
+        ClipPanel(height,wheel);
     }
 
     private static GraphicsPath Rounded(float x,float y,float w,float h,float radius)

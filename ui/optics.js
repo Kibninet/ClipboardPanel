@@ -105,18 +105,36 @@ function applyGlass(root) {
 }
 
 function createOptics(root,rail,marks,readData) {
- const types={TXT:'#1e1e1e',IMG:'#6e6e6e',URL:'#bdbdbd'};
+ // One palette drives both the real marks and their refracted counterparts.
+ const types={TXT:30,IMG:110,URL:189};
+ const gray=v=>'rgb('+v+' '+v+' '+v+')';
+ const daylight=()=>Number(root.style.getPropertyValue('--daylight') || !darkMode.matches);
+ // Keep the symbols readable when the slider rests halfway between themes.
+ function markLight(){
+  const t=daylight();
+  return t+.72*t*(1-t);
+ }
+ function tintMarks(){
+  const light=markLight();
+  for(const [kind,v] of Object.entries(types)){
+   const tone=Math.round(v*light+(255-v)*(1-light));
+   root.style.setProperty('--dot-'+kind,gray(tone));
+  }
+ }
  // Build an optical image from the same fixed marks and coordinates as the track.
  // The inverse radial map keeps the centre legible and bends strokes at the bevel.
  const density=3,stripWidth=72,margin=36;
  const darkMode=matchMedia('(prefers-color-scheme: dark)'),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
  const opticalScenes=new Map(),opticalMaps=new Map();
- function scene(mode){
+ tintMarks();
+ root.addEventListener('palette',tintMarks);
+ darkMode.addEventListener('change',tintMarks);
+ function scene(mode,dark){
   const {list,dateSlots}=readData();
   const isRail=mode==='rail',height=isRail?rail.offsetHeight:dateSlots.length*37;
   const points=isRail?[...marks.children].map((el,i)=>({y:el.offsetTop+el.offsetHeight/2,color:types[list[i].kind],label:list[i].kind})):dateSlots.map((d,i)=>({y:18.5+i*37,label:d.slice(-2)}));
-  const ink=getComputedStyle(root).color,dark=darkMode.matches,key=JSON.stringify([height,points,ink,dark]);
-  const cached=opticalScenes.get(mode);if(cached?.key===key)return cached;
+  const ink=dark?'#f7f7f7':'#252525',key=JSON.stringify([height,points]);
+  const cached=opticalScenes.get(mode+dark);if(cached?.key===key)return cached;
   const src=document.createElement('canvas');src.width=stripWidth*density;src.height=(height+margin*2)*density;
   const ctx=src.getContext('2d',{willReadFrequently:true});ctx.scale(density,density);ctx.translate(stripWidth/2,margin);
   const width=isRail?18:39,radius=width/2;
@@ -127,16 +145,17 @@ function createOptics(root,rail,marks,readData) {
   ctx.strokeStyle=dark?'#f0f0f034':'#ffffff94';ctx.lineWidth=.7;ctx.stroke();ctx.textAlign='center';ctx.textBaseline='middle';
   for(const p of points){
    if(isRail){
-    ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(0,p.y,5.25,0,Math.PI*2);ctx.fill();
+    const tone=dark?255-p.color:p.color;
+    ctx.fillStyle=gray(tone);ctx.beginPath();ctx.arc(0,p.y,5.25,0,Math.PI*2);ctx.fill();
     const glint=ctx.createLinearGradient(0,p.y-5,0,p.y+5);
     glint.addColorStop(0,'#ffffff55');glint.addColorStop(.45,'#ffffff00');glint.addColorStop(1,'#00000012');
     ctx.fillStyle=glint;ctx.fill();
     ctx.lineWidth=.18;ctx.strokeStyle=dark?'#ffffff66':'#00000020';ctx.stroke();
     // Microtype on a dot resolves into its type abbreviation through the lens.
-    ctx.fillStyle=p.label==='URL'?'#191919':'#fff';ctx.font='600 3.8px '+getComputedStyle(root).fontFamily;ctx.fillText(p.label,0,p.y+.12);
+    ctx.fillStyle=tone>=128?'#111':'#fff';ctx.font='600 3.8px '+getComputedStyle(root).fontFamily;ctx.fillText(p.label,0,p.y+.12);
    }else{ctx.font='400 11.5px '+getComputedStyle(root).fontFamily;ctx.fillStyle=ink;ctx.fillText(p.label,0,p.y+.25)}
   }
-  const result={key,image:ctx.getImageData(0,0,src.width,src.height)};opticalScenes.set(mode,result);return result
+  const result={key,image:ctx.getImageData(0,0,src.width,src.height)};opticalScenes.set(mode+dark,result);return result
  }
  function opticalMap(size,mode){
   const key=size+mode;if(opticalMaps.has(key))return opticalMaps.get(key);
@@ -154,12 +173,28 @@ function createOptics(root,rail,marks,readData) {
   }
   opticalMaps.set(key,pixels);return pixels
  }
- const rendered=new WeakMap();
+ const layers=new WeakMap(),rendered=new WeakMap();
  function paintGlass(canvas,mode,cy){
+  const light=markLight();
+  if(!layers.has(canvas))layers.set(canvas,[document.createElement('canvas'),document.createElement('canvas')]);
+  const [night,day]=layers.get(canvas);
+  if(light<1)paintLayer(night,mode,cy,true);
+  if(light>0)paintLayer(day,mode,cy,false);
+  const base=light===1?day:night;
+  if(canvas.width!==base.width||canvas.height!==base.height){canvas.width=base.width;canvas.height=base.height;}
+  const ctx=canvas.getContext('2d');
+  ctx.globalCompositeOperation='copy';
+  ctx.drawImage(base,0,0);
+  if(light>0&&light<1){
+   ctx.globalCompositeOperation='source-over';
+   ctx.globalAlpha=light;ctx.drawImage(day,0,0);ctx.globalAlpha=1;
+  }
+ }
+ function paintLayer(canvas,mode,cy,dark){
   if(mode==='rail' && (rail.hidden || !marks.childElementCount))return;
   const size=(mode==='rail'?38:39)*density;
   if(canvas.width!==size||canvas.height!==size){canvas.width=size;canvas.height=size}
-  const ctx=canvas.getContext('2d'),image=scene(mode).image,prior=rendered.get(canvas);
+  const ctx=canvas.getContext('2d'),image=scene(mode,dark).image,prior=rendered.get(canvas);
   cy=Math.max(0,Math.min(cy,image.height/density-2*margin));
   if(prior?.image===image && prior.cy===cy)return;
   const frame=prior?.frame??ctx.createImageData(size,size);
@@ -191,5 +226,5 @@ function createOptics(root,rail,marks,readData) {
    }
   }
  }
- return {types,paintGlass,movingGlass,invalidate:()=>opticalScenes.clear()};
+ return {paintGlass,movingGlass,invalidate:()=>opticalScenes.clear()};
 }

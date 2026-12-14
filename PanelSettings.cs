@@ -75,7 +75,7 @@ internal sealed partial class PanelWindow
     private void SendSettings(bool instant=false)
     {
         int available=(int)(Screen.FromControl(this).WorkingArea.Height*96d/DeviceDpi);
-        Send("settings",new {settings.Mode, settings.Theme, settings.ListHeight, folded, instant, available});
+        Send("settings",new {settings.Mode, settings.Theme, systemLight, settings.ListHeight, folded, instant, available});
         UpdateFade(instant);
     }
 
@@ -134,7 +134,7 @@ internal sealed partial class PanelWindow
         settings.Anchor=null;
         Width=LogicalToDeviceUnits(settings.Width);
         CenterToScreen();
-        if (resident) settings.Anchor=Location;
+        if (resident) settings.Anchor=PanelBounds.Location;
         SendSettings();
         SaveSettings();
     }
@@ -148,7 +148,7 @@ internal sealed partial class PanelWindow
             if (kind is not ("move" or "resize" or "width" or "height")) return;
             FinishReveal();
             int list=m.GetProperty("height").GetInt32();
-            drag=(kind,new Point(Left,Top+headPadding),settings.Width,list,(int)Math.Round(Height*96d/DeviceDpi)-list);
+            drag=(kind,PanelBounds.Location,settings.Width,list,(int)Math.Round(PanelHeight*96d/DeviceDpi)-list);
             return;
         }
         if (drag is not { } start) return;
@@ -157,9 +157,9 @@ internal sealed partial class PanelWindow
         if (start.Kind=="move")
         {
             var p=new Point(start.Anchor.X+LogicalToDeviceUnits(dx),start.Anchor.Y+LogicalToDeviceUnits(dy));
-            var bounds=Screen.FromRectangle(new Rectangle(p,Size)).WorkingArea;
+            var bounds=Screen.FromRectangle(new Rectangle(p,PanelBounds.Size)).WorkingArea;
             Location=new Point(Math.Clamp(p.X,bounds.Left,Math.Max(bounds.Left,bounds.Right-Width)),
-                Math.Clamp(p.Y-headPadding,bounds.Top,Math.Max(bounds.Top,bounds.Bottom-Height)));
+                Math.Clamp(p.Y,bounds.Top,Math.Max(bounds.Top,bounds.Bottom-PanelHeight))-headPadding);
             settings.Anchor=new Point(Left,Top+headPadding);
             return;
         }
@@ -171,7 +171,7 @@ internal sealed partial class PanelWindow
         }
         if (start.Kind!="width" && !folded)
         {
-            int limit=Math.Clamp((int)((area.Bottom-Top)*96d/DeviceDpi)-start.Extra,210,900);
+            int limit=Math.Clamp((int)((area.Bottom-PanelBounds.Top)*96d/DeviceDpi)-start.Extra,210,900);
             settings.ListHeight=Math.Clamp(start.Height+dy,210,limit);
         }
         settings.Anchor=start.Anchor;

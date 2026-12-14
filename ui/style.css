@@ -1,6 +1,6 @@
 @font-face{font-family:"Clipboard PingFang Full";src:local("PingFangSC-Regular"),url("./fonts/PingFangSC-Regular.woff2") format("woff2");font-weight:100 499;font-display:swap}
 @font-face{font-family:"Clipboard PingFang Full";src:local("PingFangSC-Medium"),url("./fonts/PingFangSC-Medium.woff2") format("woff2");font-weight:500 900;font-display:swap}
-#tidal-clip{color-scheme:light dark;--ui-font:"Clipboard PingFang Full","PingFang SC","Noto Sans SC","Microsoft YaHei UI",sans-serif;--ink:light-dark(#252525,#f7f7f7);--quiet:light-dark(#656565,#bebebe);--wash:light-dark(#efefefa8,#242424bb);--field:light-dark(#ffffff54,#dfdfdf12);--shade:light-dark(#54545428,#08080870);--shine:light-dark(#ffffffc9,#ffffff39);--tint:light-dark(#585858,#d9d9d9);--hair:light-dark(#39393917,#dfdfdf1c);font:14px/1.45 var(--ui-font);color:var(--ink);position:relative;isolation:isolate;display:grid;place-items:center;padding:0;background:transparent;overflow:visible}
+#tidal-clip{color-scheme:light dark;--ui-font:"Clipboard PingFang Full","PingFang SC","Noto Sans SC","Microsoft YaHei UI",sans-serif;--ink:color-mix(in srgb,#252525 var(--contrast),#f7f7f7);--quiet:color-mix(in srgb,#656565 var(--contrast),#bebebe);--wash:color-mix(in srgb,#efefefa8 var(--light),#242424bb);--field:color-mix(in srgb,#ffffff54 var(--light),#dfdfdf12);--shade:color-mix(in srgb,#54545428 var(--light),#08080870);--shine:color-mix(in srgb,#ffffffc9 var(--light),#ffffff39);--tint:color-mix(in srgb,#585858 var(--contrast),#d9d9d9);--hair:color-mix(in srgb,#39393917 var(--light),#dfdfdf1c);font:14px/1.45 var(--ui-font);color:var(--ink);position:relative;isolation:isolate;display:grid;place-items:center;padding:0;background:transparent;overflow:visible}
 #tidal-clip *{box-sizing:border-box}#tidal-clip [hidden]{display:none!important}#tidal-clip article{width:100%;position:relative;padding:16px;border:0;background:
  radial-gradient(ellipse 235px 185px at var(--beam-x,15%) var(--beam-y,5%),#ffffff17,transparent),
  linear-gradient(135deg,transparent 24%,#ffffff04 37%,transparent 38%,transparent 59%,#ffffff05 72%,transparent 86%),
@@ -16,19 +16,24 @@
  radial-gradient(ellipse 82% 60% at 100% 105%,#ffffff8c,transparent 80%),
  linear-gradient(134deg,#ffffff28,transparent 40%,#cccccc26),
  linear-gradient(154deg,#f1f1f1,#dedede)}
-@media(prefers-color-scheme:light){#tidal-clip article:after{opacity:1}}
+#tidal-clip{--daylight:0;--light:calc(var(--daylight)*100%);--contrast:clamp(0%,calc((var(--daylight) - .35)*800%),100%)}
+@media(prefers-color-scheme:light){#tidal-clip{--daylight:1}}
+#tidal-clip article:after{opacity:var(--daylight)}
+/* The dial supplies the interpolation directly, without trailing CSS transitions. */
+#tidal-clip.mixing *,#tidal-clip.mixing *:before,#tidal-clip.mixing *:after{transition-property:transform,scale,opacity!important}
 #tidal-clip button,#tidal-clip input,#tidal-clip textarea{font:inherit;color:inherit}#tidal-clip button{border:0;border-radius:50%;background:transparent;display:inline-grid;place-items:center;cursor:pointer;padding:0}#tidal-clip button:focus-visible{outline:2px solid var(--tint);outline-offset:2px}#tidal-clip svg{width:17px;height:17px;stroke-width:1.7}
 #tidal-clip .tools,#tidal-clip footer,#tidal-clip .actions,#tidal-clip .switch,#tidal-clip .meta{display:flex;align-items:center;gap:6px}
-#tidal-clip .search,#tidal-clip .glass,#tidal-clip .track,#tidal-clip .switch{background:linear-gradient(150deg,light-dark(#ffffffad,#ffffff16),transparent 38%,transparent 65%,light-dark(#ffffff63,#ffffff0a)),var(--field);
- box-shadow:inset .7px .85px .7px var(--shine),inset -.5px -.8px .7px light-dark(#ffffff90,#ffffff27),inset 0 -3px 6px #00000006,0 2px 6px -3px var(--shade);
+#tidal-clip .search,#tidal-clip .glass,#tidal-clip .track,#tidal-clip .switch{background:linear-gradient(150deg,color-mix(in srgb,#ffffffad var(--light),#ffffff16),transparent 38%,transparent 65%,color-mix(in srgb,#ffffff63 var(--light),#ffffff0a)),var(--field);
+ box-shadow:inset .7px .85px .7px var(--shine),inset -.5px -.8px .7px color-mix(in srgb,#ffffff90 var(--light),#ffffff27),inset 0 -3px 6px #00000006,0 2px 6px -3px var(--shade);
  backdrop-filter:blur(4px) var(--bend,brightness(1.03));
  transition:scale .17s ease,background-color .15s ease}
 #tidal-clip .search{display:flex;align-items:center;gap:9px;min-width:0;flex:1;height:39px;padding:0 15px;border-radius:999px;color:var(--quiet)}
-#tidal-clip input{width:100%;min-width:0;border:0;background:transparent;outline:0}#tidal-clip .search:focus-within{background-color:light-dark(#ffffff96,#ffffff1a)}
+#tidal-clip input{width:100%;min-width:0;border:0;background:transparent;outline:0}#tidal-clip .search:focus-within{background-color:color-mix(in srgb,#ffffff96 var(--light),#ffffff1a)}
 #tidal-clip .glass{width:39px;height:39px}#tidal-clip .pin[aria-pressed=true],#tidal-clip .meta [aria-pressed=true]{color:var(--tint);background:var(--field)}#tidal-clip .meta [aria-pressed=true] svg{fill:currentColor}
 #tidal-clip .datewrap{position:relative;z-index:3}#tidal-clip .date,#tidal-clip .daylens{font:400 11.5px/1 var(--ui-font);font-variant-numeric:tabular-nums}
-#tidal-clip .wheel{position:absolute;bottom:0;left:0;width:39px;border-radius:22px;display:flex;flex-direction:column;align-items:center;background-color:light-dark(#f1f1f1df,#383838ef);touch-action:none;transform-origin:bottom}
-@keyframes tidal-open{from{clip-path:inset(66% 0 0 round 22px)}to{clip-path:inset(0 round 22px)}}
+#tidal-clip .wheel{position:absolute;bottom:0;left:0;width:39px;border-radius:22px;display:flex;flex-direction:column;align-items:center;background-color:color-mix(in srgb,#f1f1f1df var(--light),#383838ef);touch-action:none;transform-origin:bottom}
+#tidal-clip .wheel.down{top:0;bottom:auto;transform-origin:top}
+@keyframes tidal-open{from{clip-path:inset(0 0 calc(100% - 39px) round 22px)}to{clip-path:inset(0 round 22px)}}
 #tidal-clip .wheel button{height:37px;width:39px;font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--quiet)}
 #tidal-clip .daylens,#tidal-clip .lens,#tidal-clip .date canvas{display:block;position:absolute;border-radius:50%;pointer-events:none;box-shadow:0 1px 2px #0000001a,0 4px 10px -3px #00000036;will-change:transform}
 #tidal-clip .daylens{width:39px;height:39px;top:-1px;left:0}
@@ -37,7 +42,7 @@
 #tidal-clip .marks{position:absolute;inset:0 -6px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:3px 0}
 #tidal-clip .node{width:30px;height:30px;flex:none}#tidal-clip .node:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--type)}
 #tidal-clip .lens{width:38px;height:38px;left:50%;top:0;transform:translate(-50%,var(--y,0px))}
-#tidal-clip .date{position:relative;background:transparent;box-shadow:none}#tidal-clip .date canvas{width:39px;height:39px;inset:0}#tidal-clip .date[aria-expanded=true] canvas{visibility:hidden}
+#tidal-clip .date{position:relative;background:transparent;box-shadow:none}#tidal-clip .date canvas{width:39px;height:39px;inset:0}
 #tidal-clip main{min-width:0;min-height:0;display:flex;flex-direction:column}
 #tidal-clip .row{display:flex;align-items:center;flex:1 0 auto;min-height:36px;padding:6px 3px;border-bottom:1px solid var(--hair)}
 #tidal-clip .row:last-child{border-bottom:0}
@@ -56,7 +61,7 @@
 
 #tidal-clip .desk textarea:focus,#tidal-clip .desk textarea:focus-visible{outline:none;box-shadow:none;border:0}
 html,body{margin:0;min-width:0;background:transparent;color-scheme:light dark;scrollbar-width:none}
-#tidal-clip{padding:var(--head-space,0px) 0 0;--ease:cubic-bezier(.22,.8,.22,1);grid-template-columns:minmax(0,1fr)}
+#tidal-clip{padding:132px 0 0;--ease:cubic-bezier(.22,.8,.22,1);grid-template-columns:minmax(0,1fr)}
 
 #tidal-clip .detail img{display:block;width:100%;height:auto}
 #tidal-clip .detail p{max-height:148px;overflow:auto;scrollbar-width:thin;user-select:text;font-weight:500;line-height:1.55}
@@ -72,14 +77,14 @@ html,body{margin:0;min-width:0;background:transparent;color-scheme:light dark;sc
 #tidal-clip .body:has(.rail[hidden]) main{grid-column:1/-1}
 #tidal-clip .empty{text-align:center;margin:auto}
 #tidal-clip .glass:active,#tidal-clip .switch button:active{scale:.95}
-#tidal-clip .glass:hover,#tidal-clip .switch button:hover{background-color:light-dark(#ffffff77,#ffffff12)}
+#tidal-clip .glass:hover,#tidal-clip .switch button:hover{background-color:color-mix(in srgb,#ffffff77 var(--light),#ffffff12)}
 #tidal-clip .date:hover{background-color:transparent}
 #tidal-clip .detail{min-width:0}
 #tidal-clip .result,#tidal-clip .receipt{max-height:110px;overflow:auto}
 #tidal-clip .summary{font-weight:450}
 #tidal-clip .summary[aria-pressed=true]{font-weight:520}
-#tidal-clip .node:before{box-shadow:inset 0 1px 1px #ffffff3d,0 0 0 .7px light-dark(#00000012,#ffffff70)}
-#tidal-clip .wheel{background-color:light-dark(#f5f5f5,#383838);z-index:5}
+#tidal-clip .node:before{box-shadow:inset 0 1px 1px #ffffff3d,0 0 0 .7px color-mix(in srgb,#00000012 var(--light),#ffffff70)}
+#tidal-clip .wheel{background-color:color-mix(in srgb,#f5f5f5 var(--light),#383838);z-index:5}
 
 #tidal-clip article{border-radius:31px}
 #tidal-clip .tools{gap:0;height:39px}
@@ -103,14 +108,14 @@ html,body{margin:0;min-width:0;background:transparent;color-scheme:light dark;sc
 #tidal-clip .body{height:var(--browse-height,var(--list-height,max(210px,calc(132px + var(--rows,0)*36px))))}
 #tidal-clip .paste{margin-left:auto}
 #tidal-clip .dial{margin-left:3px;position:relative;width:102px;height:35px;touch-action:none;cursor:pointer;border-radius:999px;padding:0 3px}
-#tidal-clip .dial .pointer{position:absolute;top:2.5px;left:4px;width:30px;height:30px;border-radius:50%;transform:translateX(var(--offset,32px)) rotate(var(--angle,0deg));pointer-events:none;background:linear-gradient(145deg,light-dark(#ffffff,#626262),light-dark(#ebebeb,#3b3b3b));box-shadow:inset 0 1px 1px var(--shine),inset 0 -1px 1px #0002,0 1px 4px var(--shade)}
+#tidal-clip .dial .pointer{position:absolute;top:2.5px;left:4px;width:30px;height:30px;border-radius:50%;transform:translateX(var(--offset,32px)) rotate(var(--angle,0deg));pointer-events:none;background:linear-gradient(145deg,color-mix(in srgb,#ffffff var(--light),#626262),color-mix(in srgb,#ebebeb var(--light),#3b3b3b));box-shadow:inset 0 1px 1px var(--shine),inset 0 -1px 1px #0002,0 1px 4px var(--shade)}
 #tidal-clip .dial .pointer:before{content:"";position:absolute;left:calc(50% - 1px);top:2px;width:2px;height:3px;background:var(--ink);border-radius:3px}
 #tidal-clip .dial .symbol{position:relative;display:flex;align-items:center;pointer-events:none}
 #tidal-clip .dial svg{width:32px;height:15px;color:var(--quiet)}
 #tidal-clip .dial svg{transform:scale(.91);opacity:.8;transform-origin:center}
 #tidal-clip .dial svg.active{color:var(--ink);transform:scale(1.04);opacity:1}
-#tidal-clip .dial.glass:active{scale:1}
-#tidal-clip .pin[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#262626)}
+#tidal-clip :is(.dial,.date).glass:active{scale:1}
+#tidal-clip .pin[aria-pressed=true]{background:var(--ink);color:color-mix(in srgb,#fff var(--contrast),#262626)}
 #tidal-clip .pin[aria-pressed=true] svg{fill:currentColor}
 #tidal-clip .pin[aria-pressed=false] svg{transform:rotate(32deg)}
 #tidal-clip .pin[aria-pressed=mixed] svg{transform:rotate(0);width:19px;height:19px}
@@ -130,11 +135,11 @@ html:has(#tidal-clip.folded),body:has(#tidal-clip.folded){overflow:clip}
 /* Leave the glyphs and previews outside the refraction layer. */
 #tidal-clip{
  --gloss:135deg;
- --frost:light-dark(#ffffff45,#ffffff0e);
- --edge-hi:light-dark(#ffffffed,#ffffff56);
- --edge-lo:light-dark(#ffffffa6,#ffffff22);
- --depth:light-dark(#30303020,#00000061);
- --film:linear-gradient(var(--gloss),light-dark(#ffffff85,#ffffff16),transparent 28%,transparent 69%,light-dark(#ffffff54,#ffffff0b)),var(--frost);
+ --frost:color-mix(in srgb,#ffffff45 var(--light),#ffffff0e);
+ --edge-hi:color-mix(in srgb,#ffffffed var(--light),#ffffff56);
+ --edge-lo:color-mix(in srgb,#ffffffa6 var(--light),#ffffff22);
+ --depth:color-mix(in srgb,#30303020 var(--light),#00000061);
+ --film:linear-gradient(var(--gloss),color-mix(in srgb,#ffffff85 var(--light),#ffffff16),transparent 28%,transparent 69%,color-mix(in srgb,#ffffff54 var(--light),#ffffff0b)),var(--frost);
  --rim:inset .6px .95px .8px var(--edge-hi),inset -.6px -.8px .9px var(--edge-lo),inset 0 3px 5px -3px #fff2,inset 0 -4px 6px -4px #0001;
 }
 #tidal-clip :is(.switch,.search,.dial,.paste,.pin:not([aria-pressed=true]),.rail,.desk,.actions){
@@ -160,12 +165,12 @@ html:has(#tidal-clip.folded),body:has(#tidal-clip.folded){overflow:clip}
 #tidal-clip .row:not(.selected):has(.summary:is(:hover,:focus-visible)):before{opacity:.68;transform:none}
 #tidal-clip .row:not(.selected):has(.summary:is(:hover,:focus-visible)) .summary{transform:translateX(5px)}
 #tidal-clip .row .summary{padding-right:6px}
-#tidal-clip .search:focus-within{background-color:light-dark(#ffffff64,#ffffff1a)}
+#tidal-clip .search:focus-within{background-color:color-mix(in srgb,#ffffff64 var(--light),#ffffff1a)}
 #tidal-clip .desk:after{
  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
  box-shadow:inset 0 1px 1px #ffffff69,inset 0 -1px 1px #0000001a;
 }
-#tidal-clip .desk{position:relative;padding:9px 10px 10px;border-radius:20px}
+#tidal-clip .desk{position:relative;padding:9px 10px 10px;border-radius:20px;overflow:auto;scrollbar-width:thin}
 #tidal-clip .desk textarea{display:block;padding:5px 6px}
 #tidal-clip .actions{margin-top:6px}
 #tidal-clip :is(.receipt,.result:not(:empty)){
@@ -174,7 +179,7 @@ html:has(#tidal-clip.folded),body:has(#tidal-clip.folded){overflow:clip}
 #tidal-clip .switch{position:relative;isolation:isolate}
 #tidal-clip .switch:before{
  content:"";position:absolute;left:3px;top:3px;width:32px;height:29px;border-radius:999px;
- background:linear-gradient(var(--gloss),light-dark(#ffffffe3,#ffffff29),light-dark(#ffffff61,#ffffff07));
+ background:linear-gradient(var(--gloss),color-mix(in srgb,#ffffffe3 var(--light),#ffffff29),color-mix(in srgb,#ffffff61 var(--light),#ffffff07));
  box-shadow:var(--rim),0 2px 6px -2px var(--depth);pointer-events:none;z-index:-1;
 }
 #tidal-clip .switch:has([data-tab=saved][aria-pressed=true]):before{transform:translateX(34px)}
@@ -188,7 +193,7 @@ html:has(#tidal-clip.folded),body:has(#tidal-clip.folded){overflow:clip}
  background:linear-gradient(var(--gloss),#ffffff24,transparent 30%,transparent 67%,#ffffff17);
 }
 #tidal-clip.folded article:before{opacity:1}
-@media(max-height:55px){#tidal-clip.folded article{clip-path:inset(0 0 calc(100% - 51px) 0 round 25.5px)}}
+@media(max-height:187px){#tidal-clip.folded article{clip-path:inset(0 0 calc(100% - 51px) 0 round 25.5px)}}
 @media(prefers-reduced-motion:no-preference){
  #tidal-clip .row:not(.selected):before{transition:opacity .16s ease,transform .22s var(--ease)}
  #tidal-clip .row .summary{transition:transform .2s var(--ease),color .16s}
@@ -199,11 +204,11 @@ html:has(#tidal-clip.folded),body:has(#tidal-clip.folded){overflow:clip}
  #tidal-clip:not(.instant) .drawer{transition:opacity .22s ease .045s,transform .33s var(--ease)}
  #tidal-clip.folded:not(.instant) .drawer{transition:opacity .18s ease,transform .25s var(--ease)}
  #tidal-clip:not(.instant) .utilities{transition:opacity .21s ease,transform .29s var(--ease)}
- #tidal-clip:not(.instant) article:after{transition:opacity .36s cubic-bezier(.32,0,.16,1)}
+
  #tidal-clip .dial svg{transition:transform .34s var(--ease),color .22s ease,opacity .24s ease}
  #tidal-clip .pin svg{transition:transform .32s var(--ease)}
  #tidal-clip .row,#tidal-clip .dial .pointer:before{transition:color .26s ease,border-color .32s ease,background-color .32s ease}
  #tidal-clip .pin{transition:background-color .2s,color .2s,scale .18s var(--ease)}
  #tidal-clip .switch button,#tidal-clip .summary,#tidal-clip .grip{transition:color .18s,background-color .18s,opacity .2s}
- #tidal-clip .wheel:not([hidden]){animation:tidal-open .22s var(--ease)}
+ #tidal-clip .wheel.down:not([hidden]){animation:tidal-open .22s var(--ease)}
 }

@@ -86,6 +86,7 @@ internal sealed partial class PanelWindow : Form
         StartPosition = FormStartPosition.Manual;
         Size = new Size(408, 370);
         Location = settings.Anchor ?? Cursor.Position;
+        LocationChanged+=(_,_)=>UpdateCalendarPlacement();
         Text = "剪贴板";
         BackColor = SystemColors.Window;
         Controls.Add(web);
@@ -334,12 +335,12 @@ internal sealed partial class PanelWindow : Form
         {
             var cursor = settings.Anchor ?? Cursor.Position;
             var area = Screen.FromPoint(cursor).WorkingArea;
-            int bottom = Math.Max(area.Top,area.Bottom-Height);
+            int bottom = Math.Max(area.Top,area.Bottom-PanelHeight);
             int top = Math.Min(bottom,area.Top + LogicalToDeviceUnits(135));
             Location = settings.Anchor.HasValue
-                ? new Point(Math.Clamp(cursor.X,area.Left,Math.Max(area.Left,area.Right-Width)),Math.Clamp(cursor.Y,area.Top,bottom))
+                ? new Point(Math.Clamp(cursor.X,area.Left,Math.Max(area.Left,area.Right-Width)),Math.Clamp(cursor.Y,area.Top,bottom)-headPadding)
                 : new Point(Math.Clamp(cursor.X - LogicalToDeviceUnits(116), area.Left, Math.Max(area.Left, area.Right - Width)),
-                    Math.Clamp(cursor.Y - LogicalToDeviceUnits(32), top, bottom));
+                    Math.Clamp(cursor.Y - LogicalToDeviceUnits(32), top, bottom)-headPadding);
             Show();
         }
         TopMost=passive || pinned || resident;
@@ -412,6 +413,7 @@ internal sealed partial class PanelWindow : Form
                     break;
                 case "ready":
                     ready = true;
+                    calendarDown=null;
                     SendSettings(true);
                     if (hasLoaded) { sentRecords = null; SendState(!folded,lastCapture?.Id); break; }
                     hasLoaded = true;
@@ -438,7 +440,7 @@ internal sealed partial class PanelWindow : Form
                     break;
                 case "size":
                     await LayoutGlass(msg);
-                    if (showWhenFolded && folded && !paused && Height<=LogicalToDeviceUnits(52))
+                    if (showWhenFolded && folded && !paused && PanelHeight<=LogicalToDeviceUnits(52))
                     {
                         showWhenFolded=false;
                         Show();

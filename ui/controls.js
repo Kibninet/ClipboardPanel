@@ -11,6 +11,34 @@ function installControls(root,send,icon) {
  const desktop=glyph('<rect x="2" y="4" width="20" height="13" rx="3"/><path d="M12 17v3m-4 0h8"/>');
  const copy=glyph('<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/>');
  let index=1,turn=null,drag=null,frame=0,glide;
+ let systemLight=true,blendFrame=0;
+ const targetLight=n=>n===1?Number(systemLight):1-n/2;
+ function blend(light){
+  if(index===1&&!turn&&light===targetLight(1))root.style.removeProperty('--daylight');
+  else root.style.setProperty('--daylight',light);
+  root.dispatchEvent(new Event('palette'));
+ }
+ function settle(n,smooth){
+  cancelAnimationFrame(blendFrame);
+  const from=Number(getComputedStyle(root).getPropertyValue('--daylight'));
+  const to=targetLight(n);
+  if(!smooth||reduced.matches||Math.abs(from-to)<.001){
+   blend(to);
+   root.classList.remove('mixing');
+   return;
+  }
+  root.classList.add('mixing');
+  const start=performance.now(),duration=130+200*Math.abs(from-to);
+  const motion=glide;
+  function step(now){
+   const t=motion?(motion.effect.getComputedTiming().progress??1)
+    :1-(1-Math.min(1,Math.max(0,(now-start)/duration)))**3;
+   blend(from+(to-from)*t);
+   if(t<1)blendFrame=requestAnimationFrame(step);
+   else root.classList.remove('mixing');
+  }
+  blendFrame=requestAnimationFrame(step);
+ }
  const knob=q('.dial .pointer');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  q('.symbol').innerHTML=themes.map(t=>t[2]).join('');
@@ -21,6 +49,7 @@ function installControls(root,send,icon) {
   const from=smooth?knobPosition():0;
   const to=32+32*angle/105;
   glide?.cancel();
+  glide=null;
   dial.style.setProperty('--angle',angle+'deg');
   dial.style.setProperty('--offset',to+'px');
   if(!smooth||reduced.matches||Math.abs(to-from)<.4)return;
@@ -39,6 +68,7 @@ function installControls(root,send,icon) {
   dial.title=label+' · 点击或拖动切换';
   dial.setAttribute('aria-label','主题，'+label);
   turnTo((n-1)*105,smooth);
+  settle(n,smooth);
   q('.symbol').querySelectorAll('svg').forEach((el,i)=>el.classList.toggle('active',i===n));
  }
  function choose(n){
@@ -47,27 +77,39 @@ function installControls(root,send,icon) {
   send('theme',{theme:themes[n][0]});
  }
  dial.onpointerdown=e=>{
-  if(e.button!==0)return;
+  if(e.button!==0||turn)return;
   dial.setPointerCapture(e.pointerId);
-  turn={x:e.clientX,from:knobPosition(),angle:(index-1)*105,moved:false};
+  turn={id:e.pointerId,x:e.clientX,from:knobPosition(),moved:false};
  };
  dial.onpointermove=e=>{
-  if(!turn)return;
+  if(turn?.id!==e.pointerId)return;
   const d=e.clientX-turn.x;
-  if(!turn.moved && Math.abs(d)<4)return;
+  if(!turn.moved && Math.abs(d)<2)return;
+  if(!turn.moved){
+   cancelAnimationFrame(blendFrame);
+   turn.light=Number(getComputedStyle(root).getPropertyValue('--daylight'));
+   root.classList.add('mixing');
+  }
   turn.moved=true;
   dial.classList.add('dragging');
   turn.angle=Math.max(-105,Math.min(105,(turn.from-32+d)*105/32));
   turnTo(turn.angle);
+  // The centre detent follows the OS. Start from the actual displayed tone
+  // so the first pixel of a drag never jumps to an artificial mid-grey.
+  const x=32+turn.angle*32/105;
+  blend(x===turn.from?turn.light:x>turn.from
+   ?turn.light*(64-x)/(64-turn.from)
+   :1-(1-turn.light)*x/turn.from);
  };
  dial.onpointerup=e=>{
-  if(!turn)return;
+  if(turn?.id!==e.pointerId)return;
   dial.classList.remove('dragging');
-  if(turn.moved)choose(Math.round(turn.angle/105)+1);
-  else choose(Math.max(0,Math.min(2,Math.floor((e.clientX-dial.getBoundingClientRect().left)/34))));
+  const ended=turn;
   turn=null;
+  if(ended.moved)choose(Math.round(ended.angle/105)+1);
+  else choose(Math.max(0,Math.min(2,Math.floor((e.clientX-dial.getBoundingClientRect().left)/34))));
  };
- dial.onlostpointercapture=()=>{if(!turn)return;turn=null;dial.classList.remove('dragging');setDial(index,true);};
+ dial.onpointercancel=dial.onlostpointercapture=e=>{if(turn?.id!==e.pointerId)return;turn=null;dial.classList.remove('dragging');setDial(index,true);};
  dial.onclick=e=>{if(!e.detail)choose(index+1);};
  dial.onwheel=e=>{e.preventDefault();choose(index+Math.sign(e.deltaY));};
  dial.onkeydown=e=>{
@@ -109,7 +151,9 @@ function installControls(root,send,icon) {
  root.onpointerenter=()=>send('hover',{over:true});
  root.onpointerleave=()=>send('hover',{over:false});
  pin.onclick=()=>send('pin');
- return ({mode,theme,folded,instant})=>{
+ return ({mode,theme,folded,instant,systemLight:light})=>{
+  const changed=systemLight!==light;
+  systemLight=light;
   if(instant)root.classList.add('instant');
   if(root.dataset.mode!==mode){
    root.dataset.mode=mode;
@@ -119,7 +163,7 @@ function installControls(root,send,icon) {
    pin.innerHTML=mode==='resident'?desktop:icon('pin');
    paste.innerHTML=mode==='resident'?copy:icon('corner-down-left');
   }
-  if(theme!==dial.dataset.theme)setDial(themes.findIndex(t=>t[0]===theme));
+  if(!turn && (theme!==dial.dataset.theme || (changed&&theme==='system')))setDial(themes.findIndex(t=>t[0]===theme),!instant);
   root.classList.toggle('folded',folded);
   q('.drawer').inert=folded;
   q('.utilities').inert=folded;

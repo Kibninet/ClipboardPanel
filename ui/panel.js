@@ -81,16 +81,49 @@
   n.hidden = !text;
   n.textContent = text;
  }
- let previousLayout='';
+ let previousLayout='',openDown=false;
  const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+ const article=q('article'),body=q('.body'),receipt=q('.receipt');
+ let available=0,preferredHeight=0;
+ function fitPanel(){
+  if(!available)return;
+  // The transparent calendar strip counts toward the native window limit.
+  // Measure editor, translation and footer together, preserving the user's
+  // preferred list height when those transient controls disappear again.
+  const notice=receipt.hidden?0:receipt.offsetHeight+8;
+  // On short displays allow scrolling inside the editor, never the footer.
+  const chrome=article.offsetHeight-body.offsetHeight-desk.offsetHeight-notice;
+  const spare=available-210-chrome-8;
+  receipt.style.maxHeight=Math.min(110,Math.max(26,spare-(desk.hidden?8:90)))+'px';
+  desk.style.maxHeight=Math.max(54,spare-(receipt.hidden?0:receipt.offsetHeight+8))+'px';
+  const fixed=article.offsetHeight-body.offsetHeight;
+  const budget=Math.max(210,available-fixed-8);
+  const height=Math.min(preferredHeight||348,budget);
+  const count=clamp(Math.floor((height-132)/36),2,16);
+  if(preferredHeight)body.style.setProperty('--list-height',height+'px');
+  else body.style.removeProperty('--list-height');
+  body.style.maxHeight=budget+'px';
+  if(count!==pageSize){
+   pageSize=count;
+   page=Math.floor(Math.max(0,records.findIndex(r=>r.id===selected))/pageSize);
+   if(wheelOpen)previewRows=Math.min(previewRows,pageSize);
+   render();
+  }
+  const reserve=height+fixed+132<=available?132:0;
+  root.style.paddingTop=reserve+'px';
+  if(!reserve)openDown=true;
+ }
  function syncSize(animate=false) {
+  fitPanel();
   const rect=picker.getBoundingClientRect();
-  const layout={folded:root.classList.contains('folded'),width:root.offsetWidth,height:root.getBoundingClientRect().height, head:q('article').offsetTop,expanded:wheelOpen,
+  const layout={folded:root.classList.contains('folded'),width:root.offsetWidth,height:root.getBoundingClientRect().height, head:q('article').offsetTop,expanded:wheelOpen,reduceMotion:reduceMotion.matches,
    x:rect.x,y:rect.y,w:rect.width,h:rect.height};
   const key=JSON.stringify(layout);
   if(key!==previousLayout){previousLayout=key;send('size',{...layout,animate:animate===true&&!reduceMotion.matches});}
  }
- new ResizeObserver(()=>syncSize()).observe(root);
+ const layoutObserver=new ResizeObserver(()=>syncSize());
+ for(const el of [root,desk,receipt])layoutObserver.observe(el);
+ new ResizeObserver(()=>reposition()).observe(rail);
  function updatePaste() {
   const paste = q('.paste');
   paste.disabled = desk.hidden ? !current() && !pasteSystemClipboard : !draft.value.length;
@@ -123,12 +156,11 @@
   dateButton.setAttribute('aria-expanded',String(wheelOpen));
   if (wheelOpen) {
    dateSlots = dates.slice(Math.max(0,dates.length-(datePage+1)*5),dates.length-datePage*5);
+   if(picker.classList.contains('down'))dateSlots.reverse();
   } else {
    dateSlots = [day];
   }
   const key = dateSlots.join(',');
-  const extra = wheelOpen ? Math.max(0,dateSlots.length*37 - 39 - 16 + 2) : 0;
-  root.style.setProperty('--head-space',extra+'px');
   const changed=picker.dataset.key!==key;
   if (changed) {
    picker.dataset.key = key;
@@ -155,10 +187,10 @@
   if(show===wheelOpen)return;
   if (show && dateButton.disabled) return;
   cancelPreview();
-  const body=main.parentElement;
   const truncated=wheelOpen && list.length<Math.min(pageSize,records.length-page*pageSize);
   wheelOpen = show;
   if (show) {
+   picker.classList.toggle('down',openDown);
    const height=body.offsetHeight;
    previewRows=clamp(Math.floor((height-132)/36),2,pageSize);
    body.style.setProperty('--browse-height',height+'px');
@@ -258,7 +290,7 @@
     const n = document.createElement('button');
     n.className = 'node';
     n.dataset.id = r.id;
-    n.style.setProperty('--type',optics.types[r.kind]);
+    n.style.setProperty('--type','var(--dot-'+r.kind+')');
     n.setAttribute('aria-label',accessibleKind[r.kind]+'，'+r.title);
     n.onclick = () => switchTo(r.id,true);
     return n;
@@ -350,7 +382,7 @@
   translation++;
   updatePaste();
   send('activate');
-  draft.focus();
+  draft.focus({preventScroll:true});
  }
  const closeDraft=() => { if(draftId)drafts.set(draftId,draft.value);desk.hidden=true;editPending='';translation++;updatePaste(); };
  q('.close').onclick=closeDraft;
@@ -406,6 +438,7 @@
   if(next){page=Math.floor(records.indexOf(next)/pageSize);switchTo(next.id,true);}
  });
  bridge.addEventListener('message',({data:{type,data}})=>{
+  if(type==='calendar-placement'){openDown=data.down;return;}
   if(type==='settings'){
    const animate=!data.instant && data.folded!==root.classList.contains('folded');
    if(data.folded&&!root.classList.contains('folded')){
@@ -417,17 +450,8 @@
    }
    applyControls(data);
    if(data.instant)previousLayout='';
-   const maxHeight=Math.max(210,data.available-145);
-   const height=data.listHeight?Math.min(data.listHeight,maxHeight):0;
-   const body=q('.body');
-   if(height)body.style.setProperty('--list-height',height+'px');
-   else body.style.removeProperty('--list-height');
-   const count=clamp(Math.floor(((height||Math.min(maxHeight,348))-132)/36),2,16);
-   if(count!==pageSize){
-    pageSize=count;
-    page=Math.floor(Math.max(0,records.findIndex(r=>r.id===selected))/pageSize);
-    render();
-   }
+   available=data.available;
+   preferredHeight=data.listHeight;
    updatePaste();
    reposition();
    syncSize(animate);
@@ -493,7 +517,8 @@
  root.tabIndex=-1;
  root.style.outline='none';
  const refreshGlass=()=>{optics.invalidate();renderDates();reposition();};
- matchMedia('(prefers-color-scheme: dark)').addEventListener('change',refreshGlass);
+ root.addEventListener('palette',()=>{renderDates();reposition();});
+ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{renderDates();reposition();});
  Promise.all([document.fonts.load('400 12px "Clipboard PingFang Full"'),document.fonts.load('700 12px "Clipboard PingFang Full"')]).then(refreshGlass,()=>{});
  render();
  send('ready');
